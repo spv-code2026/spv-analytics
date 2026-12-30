@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPV Analytics — Исполнительный отчёт ({{ period_label }})</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            try {
+                const t = localStorage.getItem("ma_theme") || "dark";
+                document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --card-soft: #f8fafc;
+            --border: #cbd5e1;
+            --text: #0f172a;
+            --muted: #475569;
+            --primary: #2563eb;
+            --success: #059669;
+            --warn: #d97706;
+            --danger: #dc2626;
+        }
+        html[data-theme="dark"] {
+            --bg: #070c17;
+            --card: #0f172a;
+            --card-soft: #162238;
+            --border: #24324c;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --warn: #f59e0b;
+            --danger: #ef4444;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+            line-height: 1.5;
+        }
+        #scroll-progress {
+            position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+            background: linear-gradient(90deg, #3b82f6, #10b981);
+            z-index: 999; transition: width 0.08s linear;
+        }
+        .rep-topbar {
+            position: sticky; top: 0; z-index: 100;
+            backdrop-filter: blur(12px);
+            background: color-mix(in srgb, var(--card) 92%, transparent);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .rep-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+        .rep-sub { font-size: 12px; color: var(--muted); }
+        .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .rbtn {
+            display: inline-flex; align-items: center; padding: 8px 13px; border-radius: 8px;
+            border: 1px solid var(--border); background: var(--card-soft); color: var(--text);
+            text-decoration: none; font-size: 12.5px; font-weight: 600; cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .rbtn:hover { border-color: var(--primary); transform: translateY(-1px); }
+        .rbtn-word { background: #0f766e; border-color: #0f766e; color: #fff; }
+        .rbtn-pdf { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+        .rbtn-pri { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .period-dock {
+            max-width: 1320px; margin: 18px auto 0; padding: 0 22px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .ptabs { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ptab {
+            padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border);
+            background: var(--card); color: var(--muted); text-decoration: none; font-size: 12.5px; font-weight: 600;
+        }
+        .ptab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 22px 64px; display: flex; flex-direction: column; gap: 22px; }
+
+        /* Scroll Reveal Animations из разных сторон */
+        .reveal-item {
+            opacity: 0;
+            transition: opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1), transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: opacity, transform;
+        }
+        .reveal-left { transform: translateX(-68px); }
+        .reveal-right { transform: translateX(68px); }
+        .reveal-up { transform: translateY(44px); }
+        .reveal-zoom { transform: scale(0.93) translateY(20px); }
+        .reveal-item.is-visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+
+        .sec-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 22px 24px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+        }
+        .sec-head {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px;
+            margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+        }
+        .sec-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
+        .verdict-banner {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px;
+            border-left: 5px solid var(--primary);
+        }
+        .verdict-score {
+            font-family: "JetBrains Mono", monospace; font-size: 36px; font-weight: 800; line-height: 1;
+        }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; }
+        .kpi-box {
+            background: var(--card-soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+        }
+        .kpi-lbl { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+        .kpi-val { font-size: 22px; font-weight: 800; margin: 4px 0; font-family: "JetBrains Mono", monospace; }
+        .kpi-sub { font-size: 12px; color: var(--muted); }
+        .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+        @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+        .chart-wrap { position: relative; height: 300px; width: 100%; }
+        .table-wrap { overflow-x: auto; }
+        table.rtbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+        table.rtbl th {
+            text-align: left; padding: 9px 10px; background: var(--card-soft); color: var(--muted);
+            font-size: 11.5px; text-transform: uppercase; border-bottom: 1px solid var(--border);
+        }
+        table.rtbl td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+        table.rtbl td.num, table.rtbl th.num { text-align: right; font-family: "JetBrains Mono", monospace; }
+        .badge {
+            display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700;
+        }
+        .b-ok { background: rgba(16, 185, 129, 0.16); color: var(--success); }
+        .b-warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+        .b-bad { background: rgba(239, 68, 68, 0.18); color: var(--danger); }
+        ul.clean-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+
+        @media print {
+            #scroll-progress, .rep-topbar, .period-dock { display: none !important; }
+            body, .sec-card, .kpi-box { background: #fff !important; color: #0f172a !important; box-shadow: none !important; }
+            .reveal-item { opacity: 1 !important; transform: none !important; break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+<div id="scroll-progress"></div>
+
+<header class="rep-topbar">
+    <div>
+        <div class="rep-title">SPV Analytics — Исполнительный отчёт руководителя</div>
+        <div class="rep-sub">Период: <b>{{ period_label }}</b> · example-clinic.ru · Сформирован {{ generated_at }}</div>
+    </div>
+    <div class="btn-row">
+        <a href="/" class="rbtn">← На дашборд</a>
+        <a href="/docs" class="rbtn">Документация</a>
+        <button type="button" class="rbtn" onclick="toggleTheme()">Сменить тему</button>
+        <a href="/export_docx?days={{ days_arg }}&date_from={{ date_from }}&date_to={{ date_to }}" class="rbtn rbtn-word">Скачать Word</a>
+        <a href="/export_pdf?days={{ days_arg }}&date_from={{ date_from }}&date_to={{ date_to }}" class="rbtn rbtn-pdf">Скачать PDF</a>
+        <button type="button" class="rbtn rbtn-pri" onclick="window.print()">Печать / PDF экрана</button>
+    </div>
+</header>
+
+<div class="period-dock">
+    <div class="ptabs">
+        {% for d_k, d_lbl in [('7','7 дней'),('30','30 дней'),('90','90 дней'),('365','365 дней'),('all','Всё время')] %}
+        <a href="/report?days={{ d_k }}" class="ptab {{ 'active' if days_arg == d_k and not date_from and not date_to else '' }}">{{ d_lbl }}</a>
+        {% endfor %}
+    </div>
+    <form method="get" action="/report" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <input type="hidden" name="days" value="custom">
+        <input type="date" name="date_from" value="{{ date_from }}" style="padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text);">
+        <input type="date" name="date_to" value="{{ date_to }}" style="padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text);">
+        <button type="submit" class="rbtn rbtn-pri" style="padding:6px 12px;">Применить период</button>
+    </form>
+</div>
+
+<main class="wrap">
+    <!-- Блок 1: Вердикт сверху -->
+    <section class="sec-card verdict-banner reveal-item reveal-zoom">
+        <div style="flex:1; min-width:260px;">
+            <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:700;">Комплексная оценка периода (Бизнес + ИИ + Сверка)</div>
+            <h1 style="margin:6px 0 8px; font-size:22px; font-weight:800; color:{{ verdict_color }};">{{ verdict_title }}</h1>
+            <div style="font-size:13.5px; color:var(--muted);">{{ verdict_summary }}</div>
+        </div>
+        <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
+            <div style="text-align:center;">
+                <div class="verdict-score" style="color:{{ verdict_color }};">{{ overall_score }}<span style="font-size:18px; color:var(--muted);">/100</span></div>
+                <div style="font-size:11.5px; color:var(--muted);">Общий балл</div>
+            </div>
+            <div style="text-align:center;">
+                <div class="verdict-score" style="color:{{ 'var(--success)' if cross_v.ok else 'var(--danger)' }};">{{ cross_v.checks_passed }}/{{ cross_v.checks_total }}</div>
+                <div style="font-size:11.5px; color:var(--muted);">Сверка блоков 100%</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Блок 2: KPI снизу -->
+    <section class="kpi-grid reveal-item reveal-up">
+        <div class="kpi-box">
+            <div class="kpi-lbl">Всего лидов CRM</div>
+            <div class="kpi-val">{{ "{:,}".format(kpi.leads or 0).replace(",", " ") }}</div>
+            <div class="kpi-sub">1 ур.: {{ tier1_cnt }} · 2 ур.: {{ tier2_cnt }} · Брак: {{ junk_cnt }}</div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-lbl">Сделки (&gt; 0 ₽) / CR</div>
+            <div class="kpi-val">{{ "{:,}".format(kpi.deals or 0).replace(",", " ") }}</div>
+            <div class="kpi-sub">Конверсия Лид → Сделка: {{ kpi.cr }}%</div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-lbl">Выручка успешных</div>
+            <div class="kpi-val" style="color:var(--success);">{{ "{:,}".format(kpi.revenue or 0).replace(",", " ") }} ₽</div>
+            <div class="kpi-sub">В работе (Pipeline): {{ "{:,}".format(kpi.in_progress or 0).replace(",", " ") }} ₽</div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-lbl">Расход Директа</div>
+            <div class="kpi-val">{{ "{:,}".format(direct_summary.cost or 0).replace(",", " ") }} ₽</div>
+            <div class="kpi-sub">CPL Директ: {{ "{:,}".format(direct_summary.cpl or 0).replace(",", " ") }} ₽</div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-lbl">ROMI (Общий / Директ)</div>
+            <div class="kpi-val" style="color:var(--primary);">{{ kpi.romi }}%</div>
+            <div class="kpi-sub">ROMI Директа: {{ direct_summary.romi }}%</div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-lbl">Звонки ВАТС 8-800</div>
+            <div class="kpi-val">{{ c8.total_vpbx or ct.total_calls or 0 }}</div>
+            <div class="kpi-sub">8-800: {{ c8.line_800 or 0 }} · Без перезвона: {{ c8.unreturned_count or 0 }}</div>
+        </div>
+    </section>
+
+    <!-- Графики 1 и 2: слева и справа -->
+    <div class="two-col">
+        <section class="sec-card reveal-item reveal-left">
+            <div class="sec-head">
+                <h2>Динамика расхода, лидов и выручки по дням</h2>
+                <span class="badge b-ok">График 1</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-daily"></canvas></div>
+        </section>
+
+        <section class="sec-card reveal-item reveal-right">
+            <div class="sec-head">
+                <h2>Структура лидов и выручки по каналам</h2>
+                <span class="badge b-ok">Диаграмма 2</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-channels"></canvas></div>
+        </section>
+    </div>
+
+    <!-- Графики 3 и 4: слева и справа -->
+    <div class="two-col">
+        <section class="sec-card reveal-item reveal-left">
+            <div class="sec-head">
+                <h2>ТОП кампаний Яндекс.Директа: Расход vs Выручка</h2>
+                <span class="badge b-warn">Диаграмма 3</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-campaigns"></canvas></div>
+        </section>
+
+        <section class="sec-card reveal-item reveal-right">
+            <div class="sec-head">
+                <h2>Отдел продаж (Битрикс24): Лиды vs Сделки</h2>
+                <span class="badge b-ok">Диаграмма 4</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-managers"></canvas></div>
+        </section>
+    </div>
+
+    <!-- Плюсы слева, Минусы справа -->
+    <div class="two-col">
+        <section class="sec-card reveal-item reveal-left" style="border-left: 4px solid var(--success);">
+            <div class="sec-head">
+                <h2>Сильные стороны и достижения периода</h2>
+                <span class="badge b-ok">Плюсы</span>
+            </div>
+            <ul class="clean-list">
+                {% for item in pros_list %}
+                <li><b>{{ item[0] }}</b> {{ item[1] }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="sec-card reveal-item reveal-right" style="border-left: 4px solid var(--danger);">
+            <div class="sec-head">
+                <h2>Проблемы, потери и риски периода</h2>
+                <span class="badge b-bad">Минусы</span>
+            </div>
+            <ul class="clean-list">
+                {% for item in cons_list %}
+                <li><b>{{ item[0] }}</b> {{ item[1] }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+
+    <!-- Перекрёстная сверка 14 пар снизу -->
+    <section class="sec-card reveal-item reveal-up">
+        <div class="sec-head">
+            <h2>Перекрёстная ИИ-сверка данных между всеми блоками ({{ cross_v.checks_passed }}/{{ cross_v.checks_total }})</h2>
+            <span class="badge {{ 'b-ok' if cross_v.ok else 'b-bad' }}">{{ 'Расхождений 0' if cross_v.ok else 'Есть расхождения' }}</span>
+        </div>
+        <div class="table-wrap">
+            <table class="rtbl">
+                <thead>
+                    <tr>
+                        <th>Блок А</th>
+                        <th>Блок Б</th>
+                        <th>Проверяемый показатель</th>
+                        <th class="num">Блок А</th>
+                        <th class="num">Блок Б</th>
+                        <th>Статус</th>
+                        <th>Пояснение</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for xc in cross_v.checks %}
+                    <tr>
+                        <td><b>{{ xc.block_a }}</b></td>
+                        <td>{{ xc.block_b }}</td>
+                        <td>{{ xc.metric }}</td>
+                        <td class="num">{{ "{:,}".format(xc.val_a).replace(",", " ") }}</td>
+                        <td class="num">{{ "{:,}".format(xc.val_b).replace(",", " ") }}</td>
+                        <td><span class="badge {{ 'b-ok' if xc.ok else 'b-bad' }}">{{ 'Совпадает' if xc.ok else 'Расхождение' }}</span></td>
+                        <td style="color:var(--muted);">{{ xc.note }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Замечания / Нестыковки слева + Выполненные исправления справа -->
+    <div class="two-col">
+        <section class="sec-card reveal-item reveal-left">
+            <div class="sec-head">
+                <h2>Аудит операционных нестыковок ИИ ({{ disc.discrepancies_count or 0 }})</h2>
+                <span class="badge {{ 'b-ok' if (disc.discrepancies_count or 0) == 0 else 'b-warn' }}">Согласованность {{ disc.consistency_score or 100 }}%</span>
+            </div>
+            {% if disc.discrepancies %}
+            <div class="table-wrap">
+                <table class="rtbl">
+                    <thead><tr><th>Раздел</th><th>Проблема</th><th>Решение ИИ</th></tr></thead>
+                    <tbody>
+                        {% for d in disc.discrepancies %}
+                        <tr>
+                            <td><b>{{ d.section_name }}</b></td>
+                            <td>{{ d.title }}</td>
+                            <td style="color:var(--muted);">{{ d.fix }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="margin:0; color:var(--success); font-weight:600;">Операционных нестыковок между контурами не обнаружено.</p>
+            {% endif %}
+        </section>
+
+        <section class="sec-card reveal-item reveal-right">
+            <div class="sec-head">
+                <h2>Что сделано и исправлено ИИ за период</h2>
+                <span class="badge b-ok">Самопроверка {{ sc.overall_score or 0 }}%</span>
+            </div>
+            {% if ops_rows %}
+            <div class="table-wrap">
+                <table class="rtbl">
+                    <thead><tr><th>Время</th><th>Операция</th><th>Результат</th></tr></thead>
+                    <tbody>
+                        {% for op in ops_rows[:12] %}
+                        <tr>
+                            <td style="white-space:nowrap; font-family:'JetBrains Mono',monospace; font-size:11.5px;">{{ (op.ts or '')[:16] }}</td>
+                            <td><b>{{ op.action or op.source or 'system' }}</b></td>
+                            <td>{{ op.summary }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p style="margin:0; color:var(--muted);">В журнале операций ИИ за выбранный узкий диапазон нет новых записей — выберите «30 дней» или «Всё время».</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <!-- Архитектура и План действий -->
+    <section class="sec-card reveal-item reveal-up">
+        <div class="sec-head">
+            <h2>Как работает система (6 контуров) и План действий на следующий период</h2>
+            <span class="badge b-ok">ИИ + CRM + Директ + 8-800</span>
+        </div>
+        <div class="two-col">
+            <ul class="clean-list">
+                <li><b>Яндекс.Директ API v5:</b> показы, клики, расход, аудит фраз и 3 ключевые цели PriorityGoals.</li>
+                <li><b>Сайт example-clinic.ru:</b> SiteTouch (почта, звонки, формы), краулер SEO/CRO и Вебмастер.</li>
+                <li><b>Телефония 8-800 Mango:</b> единый номер без подмены, перезвоны и расшифровка речи Whisper.</li>
+                <li><b>Битрикс24 + Метрика CDP:</b> лиды, сделки, менеджеры и выгрузка оффлайн-конверсий по телефону/email.</li>
+            </ul>
+            <ul class="clean-list">
+                <li><b>1. Остановить слив в Директе:</b> проработать минус-слова в 0-лидовых РК и перенести бюджет на окупаемые.</li>
+                <li><b>2. Закрыть пропуски 8-800:</b> регламент перезвона до 15 мин для {{ c8.unreturned_count or 0 }} пропущенных клиентов.</li>
+                <li><b>3. Обучение Директа по CDP:</b> накопление статистики по закреплённым PriorityGoals.</li>
+                <li><b>4. Устранить сделки-сироты:</b> привязка исходных лидов в Битрикс24 для 100% сквозной атрибуции.</li>
+            </ul>
+        </div>
+    </section>
+</main>
+
+<script>
+const CHART_DATA = {{ chart_payload | tojson }};
+
+function toggleTheme() {
+    const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const nxt = cur === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", nxt);
+    try { localStorage.setItem("ma_theme", nxt); } catch (e) {}
+    initReportCharts();
+}
+
+window.addEventListener("scroll", () => {
+    const h = document.documentElement;
+    const pct = (h.scrollTop / Math.max(h.scrollHeight - h.clientHeight, 1)) * 100;
+    const bar = document.getElementById("scroll-progress");
+    if (bar) bar.style.width = Math.min(100, Math.max(0, pct)) + "%";
+});
+
+const obs = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+        if (en.isIntersecting) {
+            en.target.classList.add("is-visible");
+            obs.unobserve(en.target);
+        }
+    });
+}, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+
+document.querySelectorAll(".reveal-item").forEach((el) => obs.observe(el));
+
+let _repCharts = [];
+function initReportCharts() {
+    if (typeof Chart === "undefined") return;
+    _repCharts.forEach((c) => { try { c.destroy(); } catch (e) {} });
+    _repCharts = [];
+
+    const dark = document.documentElement.getAttribute("data-theme") !== "light";
+    const tickCol = dark ? "#94a3b8" : "#475569";
+    const gridCol = dark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.08)";
+
+    const c1 = document.getElementById("chart-daily");
+    if (c1) {
+        _repCharts.push(new Chart(c1, {
+            data: {
+                labels: CHART_DATA.daily_labels,
+                datasets: [
+                    { type: "bar", label: "Расход Директ (₽)", data: CHART_DATA.daily_cost, backgroundColor: "rgba(59,130,246,0.55)", yAxisID: "y" },
+                    { type: "line", label: "Выручка (₽)", data: CHART_DATA.daily_rev, borderColor: "#10b981", backgroundColor: "#10b981", tension: 0.28, yAxisID: "y" },
+                    { type: "line", label: "Лиды CRM", data: CHART_DATA.daily_leads, borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.28, yAxisID: "y1" }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickCol } } },
+                scales: {
+                    x: { ticks: { color: tickCol, maxTicksLimit: 10 }, grid: { color: gridCol } },
+                    y: { ticks: { color: tickCol }, grid: { color: gridCol } },
+                    y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } }
+                }
+            }
+        }));
+    }
+
+    const c2 = document.getElementById("chart-channels");
+    if (c2) {
+        _repCharts.push(new Chart(c2, {
+            type: "doughnut",
+            data: {
+                labels: ["Яндекс.Директ (UTM)", "SEO Поиск", "Прямые / Почта / 8-800"],
+                datasets: [{
+                    data: CHART_DATA.channel_leads,
+                    backgroundColor: ["#2563eb", "#10b981", "#f59e0b"],
+                    borderWidth: 2,
+                    borderColor: dark ? "#0f172a" : "#ffffff"
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom", labels: { color: tickCol } } }
+            }
+        }));
+    }
+
+    const c3 = document.getElementById("chart-campaigns");
+    if (c3) {
+        _repCharts.push(new Chart(c3, {
+            type: "bar",
+            data: {
+                labels: CHART_DATA.camp_labels,
+                datasets: [
+                    { label: "Расход (₽)", data: CHART_DATA.camp_cost, backgroundColor: "rgba(239,68,68,0.75)" },
+                    { label: "Выручка (₽)", data: CHART_DATA.camp_rev, backgroundColor: "rgba(16,185,129,0.8)" }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickCol } } },
+                scales: {
+                    x: { ticks: { color: tickCol }, grid: { color: gridCol } },
+                    y: { ticks: { color: tickCol }, grid: { color: gridCol } }
+                }
+            }
+        }));
+    }
+
+    const c4 = document.getElementById("chart-managers");
+    if (c4) {
+        _repCharts.push(new Chart(c4, {
+            type: "bar",
+            data: {
+                labels: CHART_DATA.mgr_labels,
+                datasets: [
+                    { label: "Лиды", data: CHART_DATA.mgr_leads, backgroundColor: "rgba(99,102,241,0.78)" },
+                    { label: "Сделки (>0)", data: CHART_DATA.mgr_deals, backgroundColor: "rgba(16,185,129,0.85)" }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: tickCol } } },
+                scales: {
+                    x: { ticks: { color: tickCol }, grid: { color: gridCol } },
+                    y: { ticks: { color: tickCol }, grid: { color: gridCol } }
+                }
+            }
+        }));
+    }
+}
+
+document.addEventListener("DOMContentLoaded", initReportCharts);
+</script>
+</body>
+</html>

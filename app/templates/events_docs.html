@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>События CRM — Документация и Живая статистика | SPV Analytics</title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('ma_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            var nxt = cur === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', nxt);
+            try { localStorage.setItem('ma_theme', nxt); } catch (e) {}
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-soft: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #3b82f6;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+            --purple: #7c3aed;
+        }
+        html[data-theme="dark"] {
+            --bg-color: #0b1120;
+            --card-bg: #111827;
+            --card-soft: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 28px 60px;
+            line-height: 1.55;
+        }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+        }
+        .btn:hover { border-color: var(--primary); }
+        .pill-info {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+            background: rgba(59, 130, 246, 0.12); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+        html[data-theme="dark"] .pill-info { color: #60a5fa; }
+
+        .hero {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-left: 4px solid var(--primary);
+            border-radius: 14px; padding: 20px 22px; margin-bottom: 20px;
+            display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+        }
+        .hero h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+        .hero p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .score-box {
+            text-align: center; min-width: 145px; padding: 12px 16px;
+            border-radius: 12px; background: var(--card-soft); border: 1px solid var(--border-color);
+        }
+        .score-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--primary); }
+        .score-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 4px; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .kpi-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; }
+        .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; line-height: 1.15; }
+        .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; }
+        .section-title { font-size: 16px; font-weight: 800; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+        .doc-block { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px 17px; }
+        .doc-block h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; }
+        .doc-block p, .doc-block li { font-size: 13px; color: var(--text-muted); margin: 0 0 6px; }
+        .doc-block ul, .doc-block ol { margin: 6px 0 0; padding-left: 18px; }
+
+        .flow-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
+        .flow-step { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 15px; position: relative; }
+        .flow-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 7px; font-size: 12px; font-weight: 800;
+            background: rgba(59, 130, 246, 0.14); color: var(--primary); margin-bottom: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .flow-step h4 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; }
+        .flow-step p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+        .cols-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color); }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .tag-ok { background: rgba(16,185,129,0.14); color: #059669; }
+        .tag-wait { background: rgba(245,158,11,0.14); color: #b45309; }
+        .tag-bad { background: rgba(239,68,68,0.14); color: #dc2626; }
+        .tag-info { background: rgba(59,130,246,0.14); color: #2563eb; }
+        html[data-theme="dark"] .tag-ok { color: #34d399; }
+        html[data-theme="dark"] .tag-wait { color: #fbbf24; }
+        html[data-theme="dark"] .tag-bad { color: #f87171; }
+        html[data-theme="dark"] .tag-info { color: #60a5fa; }
+
+        @media (max-width: 720px) {
+            body { padding: 16px 14px 40px; }
+            .hero { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="topbar-left">
+            <a href="/" class="btn">← На дашборд</a>
+            <h1>События CRM — Документация и статистика базы</h1>
+            <span class="pill-info">Всего записей: <b class="mono">{{ stats.total_events }}</b></span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="toggleTheme()">🌓 Тема</button>
+            <a href="/docs/system-health" class="btn">🩺 Система активна</a>
+        </div>
+    </div>
+
+    <div class="hero">
+        <div>
+            <h2>Что означает число «Событий: {{ stats.total_events }}» в шапке?</h2>
+            <p>
+                Это полное число записей истории CRM в таблице <b class="mono">Event</b> за всё время (последние 25 000 событий).
+                Каждое событие фиксирует создание или смену статуса <b>Лида</b> или стадии <b>Сделки</b> в Битрикс24.
+                Поскольку один клиент проходит несколько стадий воронки (например: <i>Новый лид → Обработан → Целевой 1 ур. → Сделка</i>),
+                количество событий всегда больше числа уникальных лидов (<b class="mono">~{{ stats.avg_per_lead }}</b> события на лид) и не зависит от выбранного фильтра дат на главном экране.
+            </p>
+            <div style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+                Срез базы на: <b class="mono">{{ stats.generated_at }}</b> · Диапазон истории: <b class="mono">{{ stats.first_time or '—' }}</b> — <b class="mono">{{ stats.last_time or '—' }}</b>
+            </div>
+        </div>
+        <div class="score-box">
+            <div class="score-val">{{ stats.total_events }}</div>
+            <div class="score-lbl">Записей Event</div>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-lbl">События по Лидам</div>
+            <div class="kpi-val">{{ stats.lead_events }}</div>
+            <div class="kpi-sub">Уникальных лидов: <b class="mono">{{ stats.unique_leads }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">События по Сделкам</div>
+            <div class="kpi-val">{{ stats.deal_events }}</div>
+            <div class="kpi-sub">Уникальных сделок: <b class="mono">{{ stats.unique_deals }}</b> · сумма > 0</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Передано в Метрику</div>
+            <div class="kpi-val" style="color:var(--green);">{{ stats.metrika_sent }}</div>
+            <div class="kpi-sub">Ожидание/нет ID: <b class="mono">{{ stats.metrika_wait }}</b> · Ошибок: <b class="mono">{{ stats.metrika_bad }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Обогащение ИИ + Звонки</div>
+            <div class="kpi-val" style="color:var(--purple);">{{ stats.rich_profiles }}</div>
+            <div class="kpi-sub">Звонков Mango: <b class="mono">{{ stats.mango_phones }}</b> · Whisper-текстов: <b class="mono">{{ stats.transcripts }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Очередь вебхуков Б24</div>
+            <div class="kpi-val">{{ stats.wq_done }}</div>
+            <div class="kpi-sub">Обработано · В очереди: <b class="mono">{{ stats.wq_pending }}</b> · Ошибок: <b class="mono">{{ stats.wq_failed }}</b></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Как событие проходит путь от Битрикс24 до дашборда и Метрики</span>
+            <span style="font-size:12px; font-weight:600; color:var(--text-muted);">6 шагов в реальном времени</span>
+        </div>
+        <div class="flow-steps">
+            <div class="flow-step">
+                <div class="flow-num">1</div>
+                <h4>Входящий вебхук Б24</h4>
+                <p>При создании/изменении лида, сделки или дела (<span class="mono">ONCRMLEAD*</span>, <span class="mono">ONCRMDEAL*</span>, <span class="mono">ONCRMACTIVITY*</span>) Битрикс шлёт событие на <span class="mono">/webhook</span>, где оно дедуплицируется и ставится в <span class="mono">WebhookQueue</span>.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">2</div>
+                <h4>Чтение карточки и фильтр</h4>
+                <p>Фоновый воркер забирает актуальные поля из Битрикс24. Тестовые карточки (со словом «ТЕСТ») и сделки с нулевой суммой отсекаются, чтобы не искажать аналитику.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">3</div>
+                <h4>Обогащение и Whisper</h4>
+                <p>Подтягиваются письма, домены почты, комментарии таймлайна, 90-дневная история звонков Mango и локальная расшифровка речи (<span class="mono">faster-whisper</span>) в текст.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">4</div>
+                <h4>Скоринг ИИ и поля Б24</h4>
+                <p>ML-модель оценивает целевой потенциал лида, а модуль синхронизации заполняет поля <span class="mono">UF_CRM_MA_*</span> в карточке Б24 (с проверкой изменений и 60с защитой от петель).</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">5</div>
+                <h4>Атрибуция и Яндекс.Метрика</h4>
+                <p>Если нет UTM/ClientID, система дотягивает касания сайта (<span class="mono">SiteTouch</span>). Цели 1-го и 2-го уровня качества взаимно блокируются от дублей и отправляются в Метрику.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">6</div>
+                <h4>Журнал Event и склейка</h4>
+                <p>Фиксируется строка в <span class="mono">Event</span>. На дашборде все события одного клиента склеиваются по цепочке <span class="mono">lead_id → deal_id</span> в единую карточку воронки без двойного счёта.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="cols-2">
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Разбивка событий по типам и статусам CRM</span>
+                <span style="font-size:12px; color:var(--text-muted);">Топ статусов в базе</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Тип</th>
+                        <th>Статус в аналитике</th>
+                        <th>Событий</th>
+                        <th>Доля</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats.by_status %}
+                    <tr>
+                        <td><span class="tag {{ 'tag-info' if row.entity_type == 'Лид' else 'tag-ok' }}">{{ row.entity_type }}</span></td>
+                        <td><b>{{ row.status }}</b></td>
+                        <td class="mono">{{ row.cnt }}</td>
+                        <td class="mono">{{ row.pct }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Точки входа, атрибуция и очередь вебхуков</span>
+                <span style="font-size:12px; color:var(--text-muted);">Живые срезы</span>
+            </div>
+            <table style="margin-bottom:16px;">
+                <thead>
+                    <tr>
+                        <th>Точка входа / канал</th>
+                        <th>Событий</th>
+                        <th>Доля</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats.by_channel %}
+                    <tr>
+                        <td>{{ row.channel }}</td>
+                        <td class="mono"><b>{{ row.cnt }}</b></td>
+                        <td class="mono">{{ row.pct }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Вебхук Битрикс24</th>
+                        <th>Выполнено</th>
+                        <th>В очереди</th>
+                        <th>Ошибок</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in stats.wq_by_event %}
+                    <tr>
+                        <td class="mono"><b>{{ row.event_type }}</b></td>
+                        <td class="mono">{{ row.done }}</td>
+                        <td class="mono">{{ row.pending }}</td>
+                        <td class="mono">{{ row.failed }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Подробное руководство: логика расчётов и частые вопросы</span>
+        </div>
+        <div class="doc-grid">
+            <div class="doc-block">
+                <h3>1. Почему в шапке «{{ stats.total_events }}» событий, а лидов меньше?</h3>
+                <p>Один и тот же лид генерирует новую запись <span class="mono">Event</span> при каждом значимом изменении статуса: создание → обработка → квалификация (1 ур. Целевой / 2 ур. Торгующий / Некачественный) → сделка.</p>
+                <p>В отчётах дашборда и воронке события автоматически группируются по корневому <span class="mono">lead_id</span>, чтобы один лид считался <b>ровно 1 раз</b>.</p>
+            </div>
+            <div class="doc-block">
+                <h3>2. Почему число в шапке не меняется при выборе «7 дней» или «30 дней»?</h3>
+                <p>Счётчик в верхней шапке показывает общий объём исторического журнала <span class="mono">Event</span>, загруженного в память системы (для быстрого сквозного поиска переходов из старых лидов в текущие сделки).</p>
+                <p>Фильтр периода влияет на KPI, графики, кампании Директа и таблицы ниже шапки.</p>
+            </div>
+            <div class="doc-block">
+                <h3>3. Почему события по одному лиду хранятся отдельно от Сделки?</h3>
+                <ul>
+                    <li>Чтобы сохранить точную дату создания лида и дату закрытия сделки в разных срезах времени.</li>
+                    <li>Чтобы при переносе лида в сделку не терялись исходные <span class="mono">UTM</span>, <span class="mono">ClientID</span> и <span class="mono">YCLID</span>.</li>
+                    <li>Чтобы отдельно фиксировать статус отправки каждой цели в Яндекс.Метрику.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>4. Как защищена отправка целей в Яндекс.Метрику?</h3>
+                <ul>
+                    <li><b>Условие качественного лида (с 07.12.2026):</b> лид становится качественным и отправляет цель <b>«Качественный лид» (666033741 / crm_lead_good)</b> только при выполнении обоих условий — присвоен <b>1 или 2 уровень</b> И лид переведён в <b>«В работе»</b> (в любом порядке; дубликат на один лид блокируется; исторические лиды до 07.12.2026 сохранены по прежней логике).</li>
+                    <li><b>Дедупликация статусов:</b> повторное редактирование полей карточки при неизменном статусе не создаёт новое событие и не шлёт повторную конверсию.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>5. Откуда берутся методы атрибуции?</h3>
+                <ul>
+                    <li><span class="mono">utm</span> — прямые метки из формы/лида Битрикс24.</li>
+                    <li><span class="mono">touch_match</span> — авто-подбор клика с сайта (<span class="mono">SiteTouch</span>) по совпадению времени и канала для звонков и писем.</li>
+                    <li><span class="mono">seo</span> — переходы из органического поиска Яндекс/Google.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>6. Что делают события дел (ONCRMACTIVITY*)?</h3>
+                <p>Когда к лиду прикрепляется новое входящее письмо или завершается звонок (<span class="mono">VOXIMPLANT_CALL</span>), событие дела запускает дообогащение профиля лида, обновление индекса Mango, расшифровку аудио через Whisper и пересчёт AI-скора в Битрикс24 без создания лишних дублей в журнале <span class="mono">Event</span>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

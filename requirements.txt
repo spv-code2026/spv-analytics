@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+httpx
+python-dotenv
+jinja2
+sqlalchemy
+pymysql
+cryptography
+python-multipart
+numpy
+scikit-learn
+faster-whisper
+reportlab

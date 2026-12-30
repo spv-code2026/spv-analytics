@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система активна — AI-сканер и Документация | SPV Analytics</title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('ma_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    
+async function runBrainCycle() {
+    var btn = document.getElementById('brain-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ ИИ проверяет и обучается...'; }
+    try {
+        var r = await fetch('/api/ai/brain/run', { method: 'POST' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        if (d.brain) renderBrain(d.brain);
+        if (d.health) {
+            var hObj = Object.assign({}, d.health, { history: d.health_history || [] });
+            renderScan(hObj);
+        }
+    } catch (e) {
+        alert('Ошибка цикла AI-мозга: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🧠 Запустить AI-мозг'; }
+    }
+}
+
+function renderBrain(b) {
+    if (!b) return;
+    var ml = b.ml || {};
+    var sa = b.self_audit || {};
+    var meta = document.getElementById('brain-meta');
+    if (meta) {
+        meta.innerHTML = 'Модель: <b class="mono">' + esc(ml.champion || 'SPV-AI') + '</b> · Цикл: <b class="mono">' + esc(b.updated_at || '-') + '</b>';
+    }
+    var kpis = document.getElementById('brain-kpis');
+    if (kpis) {
+        var gap = Number(ml.overfit_gap || 0);
+        var gapCol = gap <= 14 ? 'var(--green)' : 'var(--yellow)';
+        var liveVal = (sa.live_acc !== null && sa.live_acc !== undefined) ? (esc(sa.live_acc) + '%') : 'Набор базы';
+        kpis.innerHTML =
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Честная OOF-точность</div><div class="brain-kpi-val">' + esc(ml.oof_accuracy || 0) + '%</div><div class="brain-kpi-sub">ROC-AUC: <b class="mono">' + esc(ml.oof_auc || 0) + '%</b> · Порог: <b class="mono">' + esc(ml.threshold || 0.5) + '</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Тест на будущем (Holdout 20%)</div><div class="brain-kpi-val">' + esc(ml.temporal_acc || 0) + '%</div><div class="brain-kpi-sub">Query CV: <b class="mono">' + esc(ml.query_cv_acc || 0) + '%</b> · Лидов: <b class="mono">' + esc(ml.samples_leads || 0) + '</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Контроль переобучения (Gap)</div><div class="brain-kpi-val" style="color:' + gapCol + ';">' + esc(gap) + '%</div><div class="brain-kpi-sub">Лимит ≤ 14% · R² Директа: <b class="mono">' + esc(ml.reg_r2 || 0) + '</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Живая самопроверка (Ledger)</div><div class="brain-kpi-val">' + liveVal + '</div><div class="brain-kpi-sub">Наблюдаем: <b class="mono">' + esc(sa.pending_watched || 0) + '</b> откр. · Сверено: <b class="mono">' + esc(sa.settled_total || 0) + '</b></div></div>';
+    }
+    var abox = document.getElementById('brain-auto-list');
+    if (abox) {
+        var aHtml = '';
+        var autores = b.auto_resolved || [];
+        if (autores.length) {
+            autores.forEach(function(a) {
+                aHtml += '<div class="brain-item"><div class="brain-item-t">✅ ' + esc(a.title) + '</div>' + (a.detail ? '<div class="brain-item-d">' + esc(a.detail) + '</div>' : '') + '</div>';
+            });
+        } else {
+            aHtml += '<div class="brain-item"><div class="brain-item-d">Критичных авто-правок в этом цикле не потребовалось — все контуры стабильны.</div></div>';
+        }
+        var rset = (sa.recent_settled || []).slice(0, 5);
+        if (rset.length) {
+            aHtml += '<div style="margin-top:10px; font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Последние сверки прогнозов на закрытых лидах</div>';
+            rset.forEach(function(s) {
+                aHtml += '<div class="brain-item" style="margin-top:6px; padding:7px 10px;"><div class="brain-item-t">' + (s.correct ? '✅' : '❌') + ' #' + esc(s.lid) + ' ' + esc(s.title) + '</div><div class="brain-item-d">Прогноз ИИ: <b class="mono">' + esc(s.prob) + '%</b> (' + (s.pred === 1 ? 'Целевой' : 'Риск') + ') → Факт CRM: <b>' + (s.actual === 1 ? 'Целевой/Сделка' : 'Брак/Отказ') + '</b> · ' + esc(s.settled_at) + '</div></div>';
+            });
+        }
+        abox.innerHTML = aHtml;
+    }
+    var pbox = document.getElementById('brain-pending-list');
+    if (pbox) {
+        var pends = b.pending_decisions || [];
+        if (pends.length) {
+            pbox.innerHTML = pends.map(function(d) {
+                return '<div class="brain-item"><div class="brain-item-t">' + (d.priority === 'high' ? '🔴' : '🟡') + ' [' + esc(d.source) + '] ' + esc(d.title) + '</div>' + (d.action ? '<div class="brain-item-d">' + esc(d.action) + '</div>' : '') + '</div>';
+            }).join('');
+        } else {
+            pbox.innerHTML = '<div class="brain-item"><div class="brain-item-d">Открытых замечаний для ручного вмешательства нет.</div></div>';
+        }
+    }
+    var ttb = document.getElementById('brain-tournament-tbody');
+    if (ttb && Array.isArray(ml.tournament)) {
+        ttb.innerHTML = ml.tournament.map(function(m) {
+            var mn = m.name || '-';
+            var isW = m.is_winner || mn === ml.champion;
+            var st = isW ? '<span class="badge-win">Чемпион</span>' : (m.rejected ? '<span style="color:var(--red);font-size:12px;">Отклонена (' + esc(m.rejected_reason || 'overfit') + ')</span>' : '<span style="color:var(--text-muted);font-size:12px;">Участник</span>');
+            return '<tr><td class="mono"><b>' + esc(mn) + '</b></td><td class="mono">' + esc(m.oof_acc ?? m.acc ?? 0) + '%</td><td class="mono">' + esc(m.future_acc ?? m.temporal_acc ?? 0) + '%</td><td class="mono">' + esc(m.auc ?? m.oof_auc ?? 0) + '%</td><td class="mono">' + esc(m.gap ?? m.overfit_gap ?? 0) + '%</td><td>' + st + '</td></tr>';
+        }).join('');
+    }
+}
+</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-soft: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #3b82f6;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+        }
+        html[data-theme="dark"] {
+            --bg-color: #0b1120;
+            --card-bg: #111827;
+            --card-soft: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 28px 60px;
+            line-height: 1.55;
+        }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+        }
+        .btn:hover { border-color: var(--primary); }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+
+        .light-pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700;
+            border: 1px solid transparent;
+        }
+        .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+        .light-green { background: rgba(16, 185, 129, 0.12); color: #059669; border-color: rgba(16, 185, 129, 0.35); }
+        .light-green .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
+        html[data-theme="dark"] .light-green { color: #34d399; }
+        .light-yellow { background: rgba(245, 158, 11, 0.14); color: #b45309; border-color: rgba(245, 158, 11, 0.42); }
+        .light-yellow .dot { background: var(--yellow); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25); }
+        html[data-theme="dark"] .light-yellow { color: #fbbf24; }
+        .light-red { background: rgba(239, 68, 68, 0.14); color: #dc2626; border-color: rgba(239, 68, 68, 0.45); }
+        .light-red .dot { background: var(--red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26); }
+        html[data-theme="dark"] .light-red { color: #f87171; }
+
+        .hero {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px;
+            padding: 20px 22px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+        }
+        .hero.border-green { border-left: 4px solid var(--green); }
+        .hero.border-yellow { border-left: 4px solid var(--yellow); }
+        .hero.border-red { border-left: 4px solid var(--red); }
+        .hero h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+        .hero p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .score-box {
+            text-align: center; min-width: 120px; padding: 12px 16px;
+            border-radius: 12px; background: var(--card-soft); border: 1px solid var(--border-color);
+        }
+        .score-val { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 800; line-height: 1.1; }
+        .score-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 4px; }
+
+        .defects-box { margin-bottom: 22px; }
+        .defect-item {
+            padding: 11px 14px; border-radius: 10px; margin-bottom: 8px;
+            border: 1px solid var(--border-color); background: var(--card-bg);
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .defect-item.crit { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
+        .defect-item.warn { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+        .defect-title { font-weight: 700; font-size: 13.5px; }
+        .defect-fix { font-size: 12.5px; color: var(--text-muted); }
+
+        .section-title { font-size: 16px; font-weight: 800; margin: 24px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .grid-contours { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; margin-bottom: 24px; }
+        .contour-card {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px;
+            padding: 15px 16px; display: flex; flex-direction: column; gap: 8px;
+        }
+        .contour-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .contour-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .contour-ms { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-muted); }
+        .contour-sum { font-size: 12.5px; color: var(--text-main); }
+        .contour-det { font-size: 11.5px; color: var(--text-muted); border-top: 1px dashed var(--border-color); padding-top: 7px; }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-color); }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
+        .doc-block { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 18px; }
+        .doc-block h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; }
+        .doc-block p, .doc-block li { font-size: 13px; color: var(--text-muted); margin: 0 0 6px; }
+        .doc-block ul { margin: 6px 0 0; padding-left: 18px; }
+        .traffic-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+        .tl-card { border-radius: 10px; padding: 13px 15px; border: 1px solid var(--border-color); background: var(--card-soft); }
+        .tl-head { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13.5px; margin-bottom: 5px; }
+        .tl-desc { font-size: 12.5px; color: var(--text-muted); }
+        @media (max-width: 720px) {
+            body { padding: 16px 14px 40px; }
+            .hero { grid-template-columns: 1fr; }
+        }
+
+        .brain-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin: 14px 0 18px; }
+        .brain-kpi { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 13px 15px; }
+        .brain-kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; line-height: 1.15; }
+        .brain-kpi-lbl { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .brain-kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+        .brain-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; margin-bottom: 18px; }
+        .brain-box { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px 16px; }
+        .brain-box h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+        .brain-item { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border-color); background: var(--card-bg); margin-bottom: 8px; }
+        .brain-item:last-child { margin-bottom: 0; }
+        .brain-item-t { font-size: 13px; font-weight: 700; }
+        .brain-item-d { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+        .badge-win { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(16,185,129,0.14); color:#059669; }
+        html[data-theme="dark"] .badge-win { color:#34d399; }
+    
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="topbar-left">
+            <a href="/" class="btn">← На дашборд</a>
+            <h1>Система активна — AI-сканер и Документация</h1>
+            <span class="light-pill light-{{ health.light }}" id="top-light-pill">
+                <span class="dot"></span>
+                <span id="top-light-text">{{ health.label }}</span>
+            </span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="toggleTheme()" id="theme-btn">🌓 Тема</button>
+            {% if user_role != 'viewer' %}<button type="button" class="btn btn-primary" style="background:#7c3aed;border-color:#7c3aed;" onclick="runBrainCycle()" id="brain-btn">🧠 Запустить AI-мозг</button>{% endif %}
+            <button type="button" class="btn btn-primary" onclick="runLiveScan()" id="scan-btn">🔄 Запустить AI-сканирование</button>
+        </div>
+    </div>
+
+    <div class="hero border-{{ health.light }}" id="hero-card">
+        <div>
+            <h2 id="ai-headline">{{ health.ai_headline }}</h2>
+            <p id="ai-summary">{{ health.ai_summary }}</p>
+            <div style="margin-top:8px; font-size:12px; color:var(--text-muted);" id="scan-meta">
+                Последняя проверка: <b class="mono">{{ health.checked_at }}</b> · Время скана: <b class="mono">{{ health.duration_ms }} мс</b> · В норме: <b>{{ health.counts.green }}/{{ health.counts.total }}</b>
+            </div>
+        </div>
+        <div class="score-box">
+            <div class="score-val" id="score-val">{{ health.health_score }}%</div>
+            <div class="score-lbl">Индекс здоровья</div>
+        </div>
+    </div>
+
+    <div class="defects-box" id="defects-box">
+        {% if health.correlations %}
+            <div class="defect-item warn">
+                <div class="defect-title">🧠 Сквозной AI-анализ взаимосвязей</div>
+                {% for corr in health.correlations %}
+                <div class="defect-fix">• {{ corr }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% if health.defects %}
+            {% for d in health.defects %}
+            <div class="defect-item {{ d.severity }}">
+                <div class="defect-title">{% if d.severity == 'crit' %}🔴{% else %}🟡{% endif %} [{{ d.contour_name }}] {{ d.title }}</div>
+                <div class="defect-fix"><b>Что надо поправить:</b> {{ d.fix }}</div>
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="section-title">
+        <span>Состояние 8 контуров системы</span>
+        <span style="font-size:12px; font-weight:600; color:var(--text-muted);">Живые API-пробы + аудит БД</span>
+    </div>
+    <div class="grid-contours" id="contours-grid">
+        {% for c in health.contours %}
+        <div class="contour-card">
+            <div class="contour-head">
+                <div class="contour-name">
+                    <span class="dot" style="background: {% if c.light == 'green' %}var(--green){% elif c.light == 'yellow' %}var(--yellow){% else %}var(--red){% endif %};"></span>
+                    {{ c.name }}
+                </div>
+                <span class="contour-ms">{% if c.latency_ms %}{{ c.latency_ms }} мс{% else %}{{ c.score }}/100{% endif %}</span>
+            </div>
+            <div class="contour-sum">{{ c.summary }}</div>
+            {% if c.details %}
+            <div class="contour-det">{{ c.details | join(' · ') }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card" id="ai-brain-card">
+        {% set ml = (brain.ml if brain is defined and brain.ml is defined else {}) %}
+        {% set sa = (brain.self_audit if brain is defined and brain.self_audit is defined else {}) %}
+        <div class="section-title" style="margin-top:0; flex-wrap:wrap;">
+            <span>🧠 SPV-AI (Автономный AI-мозг): самообучение, самопроверка и решения</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:600;" id="brain-meta">
+                Модель: <b class="mono">{{ ml.get('champion', 'SPV-AI') }}</b> · Цикл: <b class="mono">{{ brain.get('updated_at', '-') if brain is defined else '-' }}</b>
+            </span>
+        </div>
+
+        <div class="brain-kpis" id="brain-kpis">
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Честная OOF-точность</div>
+                <div class="brain-kpi-val">{{ ml.get('oof_accuracy', 0) }}%</div>
+                <div class="brain-kpi-sub">ROC-AUC: <b class="mono">{{ ml.get('oof_auc', 0) }}%</b> · Порог: <b class="mono">{{ ml.get('threshold', 0.5) }}</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Тест на будущем (Holdout 20%)</div>
+                <div class="brain-kpi-val">{{ ml.get('temporal_acc', 0) }}%</div>
+                <div class="brain-kpi-sub">Query CV: <b class="mono">{{ ml.get('query_cv_acc', 0) }}%</b> · Лидов: <b class="mono">{{ ml.get('samples_leads', 0) }}</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Контроль переобучения (Gap)</div>
+                {% set gap_v = ml.get('overfit_gap', 0) %}
+                <div class="brain-kpi-val" style="color:{% if gap_v <= 14 %}var(--green){% else %}var(--yellow){% endif %};">{{ gap_v }}%</div>
+                <div class="brain-kpi-sub">Лимит ≤ 14% · R² Директа: <b class="mono">{{ ml.get('reg_r2', 0) }}</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Живая самопроверка (Ledger)</div>
+                <div class="brain-kpi-val">{% if sa.get('live_acc') is not none %}{{ sa.get('live_acc') }}%{% else %}Набор базы{% endif %}</div>
+                <div class="brain-kpi-sub">Наблюдаем: <b class="mono">{{ sa.get('pending_watched', 0) }}</b> откр. · Сверено: <b class="mono">{{ sa.get('settled_total', 0) }}</b></div>
+            </div>
+        </div>
+
+        <div class="brain-cols">
+            <div class="brain-box">
+                <h3><span>⚡ Авто-решено ИИ и Самопроверка</span></h3>
+                <div id="brain-auto-list">
+                    {% set autores = (brain.get('auto_resolved') or []) if brain is defined else [] %}
+                    {% if autores %}
+                        {% for a in autores %}
+                        <div class="brain-item">
+                            <div class="brain-item-t">✅ {{ a.title }}</div>
+                            {% if a.detail %}<div class="brain-item-d">{{ a.detail }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="brain-item"><div class="brain-item-d">Критичных авто-правок в этом цикле не потребовалось — все контуры стабильны.</div></div>
+                    {% endif %}
+                    {% set rset = (sa.get('recent_settled') or [])[:5] %}
+                    {% if rset %}
+                        <div style="margin-top:10px; font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Последние сверки прогнозов на закрытых лидах</div>
+                        {% for s in rset %}
+                        <div class="brain-item" style="margin-top:6px; padding:7px 10px;">
+                            <div class="brain-item-t">{% if s.correct %}✅{% else %}❌{% endif %} #{{ s.lid }} {{ s.title }}</div>
+                            <div class="brain-item-d">Прогноз ИИ: <b class="mono">{{ s.prob }}%</b> ({{ 'Целевой' if s.pred == 1 else 'Риск' }}) → Факт CRM: <b>{{ 'Целевой/Сделка' if s.actual == 1 else 'Брак/Отказ' }}</b> · {{ s.settled_at }}</div>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+            <div class="brain-box">
+                <h3><span>📋 Решения для администратора</span></h3>
+                <div id="brain-pending-list">
+                    {% set pends = (brain.get('pending_decisions') or []) if brain is defined else [] %}
+                    {% if pends %}
+                        {% for d in pends %}
+                        <div class="brain-item">
+                            <div class="brain-item-t">{% if d.priority == 'high' %}🔴{% else %}🟡{% endif %} [{{ d.source }}] {{ d.title }}</div>
+                            {% if d.action %}<div class="brain-item-d">{{ d.action }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="brain-item"><div class="brain-item-d">Открытых замечаний для ручного вмешательства нет.</div></div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Модель в турнире</th>
+                        <th>OOF Точность</th>
+                        <th>Future 20%</th>
+                        <th>ROC-AUC</th>
+                        <th>Overfit Gap</th>
+                        <th>Статус</th>
+                    </tr>
+                </thead>
+                <tbody id="brain-tournament-tbody">
+                    {% for m in (ml.get('tournament') or []) %}
+                    {% set m_name = m.get('name', '-') %}
+                    <tr>
+                        <td class="mono"><b>{{ m_name }}</b></td>
+                        <td class="mono">{{ m.get('oof_acc', m.get('acc', 0)) }}%</td>
+                        <td class="mono">{{ m.get('future_acc', m.get('temporal_acc', 0)) }}%</td>
+                        <td class="mono">{{ m.get('auc', m.get('oof_auc', 0)) }}%</td>
+                        <td class="mono">{{ m.get('gap', m.get('overfit_gap', 0)) }}%</td>
+                        <td>
+                            {% if m.get('is_winner') or m_name == ml.get('champion') %}
+                                <span class="badge-win">Чемпион</span>
+                            {% elif m.get('rejected') %}
+                                <span style="color:var(--red); font-size:12px;">Отклонена ({{ m.get('rejected_reason', 'overfit') }})</span>
+                            {% else %}
+                                <span style="color:var(--text-muted); font-size:12px;">Участник</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" id="roi-guard-card">
+        {% set rg = (roi_guard if roi_guard is defined and roi_guard else {}) %}
+        {% set rgs = rg.get('summary', {}) %}
+        {% set rgc = (roi_config if roi_config is defined and roi_config else {}) %}
+        {% set rg_on = rgc.get('enabled', rgs.get('enabled', True)) %}
+        <div class="section-title" style="margin-top:0; flex-wrap:wrap; gap:10px;">
+            <span>🛡️ ROI Guard: Расходы → Лиды и Выручка, срочные меры</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <span style="font-size:12px; color:var(--text-muted);" id="roi-updated-at">Обновлено: <b class="mono">{{ rg.get('updated_at', '-') }}</b></span>
+                <a href="/docs/roi-guard" class="btn">📖 Документация и пороги</a>
+                <button type="button" class="btn" id="roi-auto-btn" onclick="toggleRoiAutopilot({{ 'false' if rg_on else 'true' }})">
+                    {% if rg_on %}🟢 Автопилот: ВКЛ{% else %}⏸ Автопилот: ВЫКЛ{% endif %}
+                </button>
+                <button type="button" class="btn btn-primary" id="roi-run-btn" onclick="runRoiGuardNow()">⚡ Проверить ROI и применить меры</button>
+            </div>
+        </div>
+
+        <div class="brain-kpis" id="roi-kpis">
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Расход Директа (30д / 90д)</div>
+                <div class="brain-kpi-val" id="roi-kpi-cost">{{ "{:,}".format(rgs.get('cost_30d', 0)).replace(",", " ") }} ₽</div>
+                <div class="brain-kpi-sub">За 90д: <b class="mono">{{ "{:,}".format(rgs.get('cost_90d', 0)).replace(",", " ") }} ₽</b> · Активных: <b class="mono">{{ rgs.get('active_count', 0) }}</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Лиды CRM из Директа (30д)</div>
+                <div class="brain-kpi-val" id="roi-kpi-leads">{{ rgs.get('leads_30d', 0) }}</div>
+                <div class="brain-kpi-sub">Качеств. (с 07.12: 1–2 ур. + В работе): <b class="mono">{{ rgs.get('qual_30d', 0) }}</b> · Защита B2B: <b class="mono">{{ rgs.get('protected_count', 0) }}</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Выручка 90д / ROMI</div>
+                <div class="brain-kpi-val" style="color:{% if rgs.get('revenue_90d', 0) > 0 %}var(--green){% else %}var(--text-main){% endif %};" id="roi-kpi-rev">{{ "{:,}".format(rgs.get('revenue_90d', 0)).replace(",", " ") }} ₽</div>
+                <div class="brain-kpi-sub">ROMI 90д: <b class="mono">{{ rgs.get('romi_90d_pct', 0) }}%</b></div>
+            </div>
+            <div class="brain-kpi">
+                <div class="brain-kpi-lbl">Утечка без возврата (30д)</div>
+                {% set wc = rgs.get('wasted_cost_30d', 0) %}
+                <div class="brain-kpi-val" style="color:{% if rgs.get('critical_count', 0) > 0 %}var(--red){% elif wc > 0 %}var(--yellow){% else %}var(--green){% endif %};" id="roi-kpi-waste">{{ "{:,}".format(wc).replace(",", " ") }} ₽</div>
+                <div class="brain-kpi-sub">Критичных: <b class="mono">{{ rgs.get('critical_count', 0) }}</b> · Сливающих: <b class="mono">{{ rgs.get('bleeding_count', 0) }}</b></div>
+            </div>
+        </div>
+
+        <div style="overflow-x:auto; margin-bottom:16px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Кампания</th>
+                        <th>Статус</th>
+                        <th>Расход 14д / 30д / 90д</th>
+                        <th>Лиды 30д (Кач.)</th>
+                        <th>Выручка 90д</th>
+                        <th>Стратегия / Лимит</th>
+                        <th>Вердикт ROI Guard</th>
+                    </tr>
+                </thead>
+                <tbody id="roi-camps-tbody">
+                    {% for c in (rg.get('campaigns') or []) %}
+                    <tr>
+                        <td><b>{{ c.name }}</b><div class="mono" style="font-size:11px; color:var(--text-muted);">#{{ c.cid }}</div></td>
+                        <td class="mono">{{ c.state }}</td>
+                        <td class="mono">{{ "{:,}".format(c.cost_14d).replace(",", " ") }} / {{ "{:,}".format(c.cost_30d).replace(",", " ") }} / {{ "{:,}".format(c.cost_90d).replace(",", " ") }} ₽</td>
+                        <td class="mono">{{ c.leads_30d }} ({{ c.qual_30d }})</td>
+                        <td class="mono">{% if c.revenue_90d > 0 %}<b style="color:var(--green);">{{ "{:,}".format(c.revenue_90d).replace(",", " ") }} ₽</b>{% else %}0 ₽{% endif %}</td>
+                        <td class="mono" style="font-size:11.5px;">{{ c.strategy_type or '-' }}{% if c.goal_id %} · цель {{ c.goal_id }}{% endif %}<br>{{ "{:,}".format(c.weekly_rub or 0).replace(",", " ") }} ₽/нед{% if c.bid_ceiling_rub %} · max {{ c.bid_ceiling_rub }} ₽{% endif %}</td>
+                        <td>
+                            {% if c.roi_status == 'critical' %}<span style="color:var(--red); font-weight:700;">🔴 {{ c.roi_label }}</span>
+                            {% elif c.roi_status == 'bleeding' %}<span style="color:var(--yellow); font-weight:700;">🟡 {{ c.roi_label }}</span>
+                            {% elif c.roi_status in ('profitable', 'working_b2b') %}<span class="badge-win">🟢 {{ c.roi_label }}</span>
+                            {% else %}<span style="color:var(--text-muted);">{{ c.roi_label }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="brain-box">
+            <h3><span>⚡ Журнал срочных мер ROI Guard</span></h3>
+            <div id="roi-actions-list">
+                {% set racts = rg.get('recent_actions') or rg.get('actions_taken') or [] %}
+                {% if racts %}
+                    {% for a in racts[:10] %}
+                    <div class="brain-item">
+                        <div class="brain-item-t">{% if a.ok %}✅{% else %}⚠️{% endif %} <span class="mono" style="font-size:11.5px; color:var(--text-muted);">{{ a.at }}</span> — {{ a.title }}</div>
+                        {% if a.detail %}<div class="brain-item-d">{{ a.detail }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="brain-item"><div class="brain-item-d">Срочных вмешательств пока не требовалось или автопилот ещё не запускался.</div></div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+        <div class="section-title" style="margin-top:0; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <span>📋 CRM Гигиена (Bitrix24)</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="mono" id="crm-hyg-meta" style="font-size:11.5px; color:var(--text-muted);">Обновлено: {{ crm_hygiene.updated_at if crm_hygiene else '-' }}</span>
+                <button class="btn" id="crm-hyg-btn" onclick="refreshCrmHygiene(this)">🔄 Обновить из Bitrix24</button>
+            </div>
+        </div>
+        <div id="crm-hyg-kpis" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">
+            <div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);">
+                <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Необработаны &gt;3 часов</div>
+                <div class="mono" style="font-size:20px; font-weight:800; color:{{ 'var(--red)' if (crm_hygiene and crm_hygiene.unprocessed_3h_count > 0) else 'var(--green)' }};">{{ crm_hygiene.unprocessed_3h_count if crm_hygiene else 0 }}</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);">
+                <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">С тиром не в работе (с 07.12)</div>
+                <div class="mono" style="font-size:20px; font-weight:800; color:{{ 'var(--yellow)' if (crm_hygiene and crm_hygiene.tiered_not_work_count > 0) else 'var(--green)' }};">{{ crm_hygiene.tiered_not_work_count if crm_hygiene else 0 }}</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);">
+                <div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Сделок без LEAD_ID (45д)</div>
+                <div class="mono" style="font-size:20px; font-weight:800; color:{{ 'var(--yellow)' if (crm_hygiene and crm_hygiene.deals_no_lead_count > 0) else 'var(--green)' }};">{{ crm_hygiene.deals_no_lead_count if crm_hygiene else 0 }}</div>
+            </div>
+        </div>
+        <div style="overflow-x:auto; max-height:340px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Сущность</th>
+                        <th>Ответственный</th>
+                        <th>Статус / Тир</th>
+                        <th>Возраст</th>
+                        <th>Создана</th>
+                    </tr>
+                </thead>
+                <tbody id="crm-hyg-body">
+                    {% set h_rows = ((crm_hygiene.unprocessed_3h if crm_hygiene else []) + (crm_hygiene.tiered_not_work if crm_hygiene else []) + (crm_hygiene.deals_no_lead if crm_hygiene else [])) %}
+                    {% if h_rows %}
+                        {% for hr in h_rows[:45] %}
+                        <tr>
+                            <td><a href="{{ hr.url }}" target="_blank" rel="noopener" style="color:var(--primary); font-weight:600; text-decoration:none;">{{ hr.kind }} #{{ hr.id }}</a><div style="font-size:12px; color:var(--text-muted);">{{ hr.title }}</div></td>
+                            <td><b>{{ hr.manager }}</b></td>
+                            <td>{{ hr.status }}{% if hr.tier and hr.tier != '-' %} • Тир: <b>{{ hr.tier }}</b>{% endif %}</td>
+                            <td class="mono">{{ hr.age_h }} ч</td>
+                            <td class="mono" style="font-size:12px;">{{ hr.created_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="5" style="color:var(--text-muted);">Отклонений по дисциплине CRM не обнаружено.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+        <div class="section-title" style="margin-top:0; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <span>🖼 Картинки РСЯ (Яндекс.Директ)</span>
+            <button class="btn" id="rsya-load-btn" onclick="loadRsyaAssets(this)">🔄 Обновить список РСЯ</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft); margin-bottom:14px;">
+            <div>
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Файл JPG/PNG (от 450×450)</div>
+                <input type="file" id="rsya-file-input" accept="image/jpeg,image/png" style="font-size:12px;">
+            </div>
+            <div style="flex:1; min-width:180px;">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">или URL изображения</div>
+                <input type="text" id="rsya-url-input" placeholder="https://example-clinic.ru/..." style="width:100%; padding:6px 9px; border-radius:8px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); font-size:12.5px;">
+            </div>
+            <div style="min-width:160px;">
+                <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Название в Директе</div>
+                <input type="text" id="rsya-name-input" placeholder="ma_rsya_banner" style="width:100%; padding:6px 9px; border-radius:8px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); font-size:12.5px;">
+            </div>
+            <button class="btn btn-primary" id="rsya-upload-btn" onclick="uploadRsyaImage(this)">⬆ Загрузить в Директ</button>
+        </div>
+        <div id="rsya-msg" style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;"></div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Объявление РСЯ</th>
+                        <th>Статус</th>
+                        <th>Текущий AdImageHash</th>
+                        <th>Привязать новое изображение</th>
+                    </tr>
+                </thead>
+                <tbody id="rsya-ads-body">
+                    <tr><td colspan="4" style="color:var(--text-muted);">Загружаю объявления и изображения РСЯ...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title" style="margin-top:0;">
+            <span>История сканирований системы</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Последние 30 проверок</span>
+        </div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Время (МСК)</th>
+                        <th>Статус</th>
+                        <th>Индекс</th>
+                        <th>Контуры (🟢/🟡/🔴)</th>
+                        <th>Источник</th>
+                        <th>Главный итог</th>
+                    </tr>
+                </thead>
+                <tbody id="history-tbody">
+                    {% for h in history[:15] %}
+                    <tr>
+                        <td class="mono">{{ h.at }}</td>
+                        <td>
+                            <span class="light-pill light-{{ h.light }}" style="padding:2px 9px; font-size:11.5px;">
+                                <span class="dot" style="width:7px;height:7px;"></span>{{ h.label }}
+                            </span>
+                        </td>
+                        <td class="mono">{{ h.score }}%</td>
+                        <td class="mono">{{ h.green }} / {{ h.yellow }} / {{ h.red }}</td>
+                        <td>{{ h.triggered_by }}</td>
+                        <td>{{ h.top_issue }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" id="docs">
+        <div class="section-title" style="margin-top:0;">
+            <span>Документация: зачем нужна функция «Система активна» и как устроен AI-сканер</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Раздел документации v1.0</span>
+        </div>
+
+        <p style="font-size:13.5px; color:var(--text-muted); margin-top:0;">
+            Раньше надпись «Система активна» в шапке была статичной зелёной заглушкой. Теперь это реальный <b>AI-сканер работоспособности всей связки сквозной аналитики</b>: от клика в Яндекс.Директе и перехвата UTM на сайте до сделки в Bitrix24 и отправки офлайн-конверсии в Яндекс.Метрику.
+        </p>
+
+        <div class="traffic-legend">
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--green);"></span>🟢 Зелёный — «Система активна»</div>
+                <div class="tl-desc">Все 8 контуров отвечают (200 OK), фоновые воркеры живы, активны мастер-кампании Директа, цели в Метрику отправляются без ошибок, ML-модель обучена.</div>
+            </div>
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--yellow);"></span>🟡 Жёлтый — «Есть замечания»</div>
+                <div class="tl-desc">Основные API работают, но найдены некритичные недочёты: отдельные ошибки целей Метрики, битые макросы UTM, дрейф бюджета от 32 000 ₽, сделки без LEAD_ID или проседание точности ИИ.</div>
+            </div>
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--red);"></span>🔴 Красный — «Сбой системы»</div>
+                <div class="tl-desc">Критический отказ: потеряна связь с MySQL, Яндекс.Директ API, Bitrix24, Метрикой или сайтом example-clinic.ru, остановлены все кампании или завис фоновый воркер reconcile.</div>
+            </div>
+        </div>
+
+        <div class="doc-grid">
+            <div class="doc-block">
+                <h3>1. Зачем нужен этот индикатор</h3>
+                <ul>
+                    <li>Чтобы не тратить бюджет впустую, если слетел OAuth-токен Директа, Метрики или вебхук Bitrix24.</li>
+                    <li>Чтобы сразу видеть, если на сайте перестал работать перехват UTM/ClientID и заявки пошли «слепыми».</li>
+                    <li>Чтобы отслеживать скрытые перекосы внутри CRM, рекламы и локального ИИ до того, как они исказят отчётность.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>2. Как и когда работает сканер</h3>
+                <ul>
+                    <li><b>Автоматически в фоне</b> каждые ~5 минут в цикле <code>reconcile</code> + после каждого синка Директа.</li>
+                    <li><b>При открытии дашборда</b> шапка подтягивает свежий срез в фоне (и переходит в 🔴, если сам сервер недоступен).</li>
+                    <li><b>Вручную</b> по кнопке «Запустить AI-сканирование» — параллельно опрашивает все 4 внешних API с таймаутом 6 сек и пересчитывает индекс за ~1 сек.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>3. Что делает AI-слой сканера</h3>
+                <ul>
+                    <li>Проверяет не только доступность HTTP 200, но и качество рекламы (активные 6 кампаний, 32 000 ₽/нед, модерация, макросы, быстрые ссылки).</li>
+                    <li>Выявляет каскадные зависимости между узлами (например: отказ Метрики → деградация стратегий CPA в Директе).</li>
+                    <li>Формирует приоритетный список дефектов и пошаговые рекомендации, что именно исправить.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('ma_theme', t); } catch (e) {}
+    var b = document.getElementById('theme-btn');
+    if (b) b.textContent = (t === 'dark') ? '☀️ Светлая' : '🌙 Тёмная';
+}
+function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme') || 'light';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+}
+applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+
+function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function(ch) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+    });
+}
+
+async function runLiveScan() {
+    var btn = document.getElementById('scan-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Сканирую все контуры...';
+    try {
+        var r = await fetch('/api/system-health?refresh=1&history=1');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var data = await r.json();
+        renderScan(data);
+    } catch (e) {
+        alert('Ошибка сканирования: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 Запустить AI-сканирование';
+    }
+}
+
+function renderScan(h) {
+    var pill = document.getElementById('top-light-pill');
+    pill.className = 'light-pill light-' + h.light;
+    document.getElementById('top-light-text').textContent = h.label;
+
+    var hero = document.getElementById('hero-card');
+    hero.className = 'hero border-' + h.light;
+    document.getElementById('ai-headline').textContent = h.ai_headline;
+    document.getElementById('ai-summary').textContent = h.ai_summary;
+    document.getElementById('score-val').textContent = h.health_score + '%';
+    document.getElementById('scan-meta').innerHTML =
+        'Последняя проверка: <b class="mono">' + esc(h.checked_at) + '</b> · Время скана: <b class="mono">' + esc(h.duration_ms) + ' мс</b> · В норме: <b>' + esc(h.counts.green) + '/' + esc(h.counts.total) + '</b>';
+
+    var dbox = document.getElementById('defects-box');
+    var dHtml = '';
+    if (h.correlations && h.correlations.length) {
+        dHtml += '<div class="defect-item warn"><div class="defect-title">🧠 Сквозной AI-анализ взаимосвязей</div>';
+        h.correlations.forEach(function(c) { dHtml += '<div class="defect-fix">• ' + esc(c) + '</div>'; });
+        dHtml += '</div>';
+    }
+    if (h.defects && h.defects.length) {
+        h.defects.forEach(function(d) {
+            var icon = d.severity === 'crit' ? '🔴' : '🟡';
+            dHtml += '<div class="defect-item ' + esc(d.severity) + '"><div class="defect-title">' + icon + ' [' + esc(d.contour_name) + '] ' + esc(d.title) + '</div><div class="defect-fix"><b>Что надо поправить:</b> ' + esc(d.fix) + '</div></div>';
+        });
+    }
+    dbox.innerHTML = dHtml;
+
+    var grid = document.getElementById('contours-grid');
+    var cHtml = '';
+    (h.contours || []).forEach(function(c) {
+        var col = c.light === 'green' ? 'var(--green)' : (c.light === 'yellow' ? 'var(--yellow)' : 'var(--red)');
+        var rBadge = c.latency_ms ? (c.latency_ms + ' мс') : (c.score + '/100');
+        var det = (c.details && c.details.length) ? '<div class="contour-det">' + esc(c.details.join(' · ')) + '</div>' : '';
+        cHtml += '<div class="contour-card"><div class="contour-head"><div class="contour-name"><span class="dot" style="background:' + col + ';"></span>' + esc(c.name) + '</div><span class="contour-ms">' + esc(rBadge) + '</span></div><div class="contour-sum">' + esc(c.summary) + '</div>' + det + '</div>';
+    });
+    grid.innerHTML = cHtml;
+
+    if (h.history && h.history.length) {
+        var tb = document.getElementById('history-tbody');
+        var rows = '';
+        h.history.slice(0, 15).forEach(function(row) {
+            rows += '<tr><td class="mono">' + esc(row.at) + '</td><td><span class="light-pill light-' + esc(row.light) + '" style="padding:2px 9px; font-size:11.5px;"><span class="dot" style="width:7px;height:7px;"></span>' + esc(row.label) + '</span></td><td class="mono">' + esc(row.score) + '%</td><td class="mono">' + esc(row.green) + ' / ' + esc(row.yellow) + ' / ' + esc(row.red) + '</td><td>' + esc(row.triggered_by) + '</td><td>' + esc(row.top_issue) + '</td></tr>';
+        });
+        tb.innerHTML = rows;
+    }
+}
+
+function fmtRub(v) {
+    return (Number(v || 0)).toLocaleString('ru-RU') + ' ₽';
+}
+function renderRoiGuard(rg, cfg) {
+    if (!rg || !rg.summary) return;
+    var s = rg.summary;
+    var up = document.getElementById('roi-updated-at');
+    if (up) up.innerHTML = 'Обновлено: <b class="mono">' + esc(rg.updated_at || '-') + '</b>';
+    var kpis = document.getElementById('roi-kpis');
+    if (kpis) {
+        var wasteCol = (s.critical_count > 0) ? 'var(--red)' : ((s.wasted_cost_30d > 0) ? 'var(--yellow)' : 'var(--green)');
+        var revCol = (s.revenue_90d > 0) ? 'var(--green)' : 'var(--text-main)';
+        kpis.innerHTML =
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Расход Директа (30д / 90д)</div><div class="brain-kpi-val">' + esc(fmtRub(s.cost_30d)) + '</div><div class="brain-kpi-sub">За 90д: <b class="mono">' + esc(fmtRub(s.cost_90d)) + '</b> · Активных: <b class="mono">' + esc(s.active_count) + '</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Лиды CRM из Директа (30д)</div><div class="brain-kpi-val">' + esc(s.leads_30d) + '</div><div class="brain-kpi-sub">Качеств. (с 07.12: 1–2 ур. + В работе): <b class="mono">' + esc(s.qual_30d) + '</b> · Защита B2B: <b class="mono">' + esc(s.protected_count) + '</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Выручка 90д / ROMI</div><div class="brain-kpi-val" style="color:' + revCol + ';">' + esc(fmtRub(s.revenue_90d)) + '</div><div class="brain-kpi-sub">ROMI 90д: <b class="mono">' + esc(s.romi_90d_pct) + '%</b></div></div>' +
+            '<div class="brain-kpi"><div class="brain-kpi-lbl">Утечка без возврата (30д)</div><div class="brain-kpi-val" style="color:' + wasteCol + ';">' + esc(fmtRub(s.wasted_cost_30d)) + '</div><div class="brain-kpi-sub">Критичных: <b class="mono">' + esc(s.critical_count) + '</b> · Сливающих: <b class="mono">' + esc(s.bleeding_count) + '</b></div></div>';
+    }
+    var tb = document.getElementById('roi-camps-tbody');
+    if (tb && Array.isArray(rg.campaigns)) {
+        tb.innerHTML = rg.campaigns.map(function(c) {
+            var badge = (c.roi_status === 'critical')
+                ? '<span style="color:var(--red); font-weight:700;">🔴 ' + esc(c.roi_label) + '</span>'
+                : (c.roi_status === 'bleeding')
+                    ? '<span style="color:var(--yellow); font-weight:700;">🟡 ' + esc(c.roi_label) + '</span>'
+                    : (c.roi_status === 'profitable' || c.roi_status === 'working_b2b')
+                        ? '<span class="badge-win">🟢 ' + esc(c.roi_label) + '</span>'
+                        : '<span style="color:var(--text-muted);">' + esc(c.roi_label) + '</span>';
+            var strat = esc(c.strategy_type || '-') + (c.goal_id ? ' · цель ' + esc(c.goal_id) : '') + '<br>' + esc(fmtRub(c.weekly_rub || 0)) + '/нед' + (c.bid_ceiling_rub ? ' · max ' + esc(c.bid_ceiling_rub) + ' ₽' : '');
+            var revTxt = c.revenue_90d > 0 ? '<b style="color:var(--green);">' + esc(fmtRub(c.revenue_90d)) + '</b>' : '0 ₽';
+            return '<tr><td><b>' + esc(c.name) + '</b><div class="mono" style="font-size:11px; color:var(--text-muted);">#' + esc(c.cid) + '</div></td><td class="mono">' + esc(c.state) + '</td><td class="mono">' + esc((c.cost_14d||0).toLocaleString('ru-RU')) + ' / ' + esc((c.cost_30d||0).toLocaleString('ru-RU')) + ' / ' + esc(fmtRub(c.cost_90d||0)) + '</td><td class="mono">' + esc(c.leads_30d) + ' (' + esc(c.qual_30d) + ')</td><td class="mono">' + revTxt + '</td><td class="mono" style="font-size:11.5px;">' + strat + '</td><td>' + badge + '</td></tr>';
+        }).join('');
+    }
+    var al = document.getElementById('roi-actions-list');
+    var acts = rg.recent_actions || rg.actions_taken || [];
+    if (al) {
+        al.innerHTML = acts.length ? acts.slice(0, 10).map(function(a) {
+            return '<div class="brain-item"><div class="brain-item-t">' + (a.ok ? '✅' : '⚠️') + ' <span class="mono" style="font-size:11.5px; color:var(--text-muted);">' + esc(a.at) + '</span> — ' + esc(a.title) + '</div>' + (a.detail ? '<div class="brain-item-d">' + esc(a.detail) + '</div>' : '') + '</div>';
+        }).join('') : '<div class="brain-item"><div class="brain-item-d">Срочных вмешательств не зафиксировано.</div></div>';
+    }
+    var ab = document.getElementById('roi-auto-btn');
+    if (ab && (cfg || s)) {
+        var on = cfg ? !!cfg.enabled : !!s.enabled;
+        ab.textContent = on ? '🟢 Автопилот: ВКЛ' : '⏸ Автопилот: ВЫКЛ';
+        ab.setAttribute('onclick', 'toggleRoiAutopilot(' + (!on ? 'true' : 'false') + ')');
+    }
+}
+async function runRoiGuardNow(el) {
+    var btn = document.getElementById('roi-run-btn') || el;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Проверяю ROI и применяю меры...'; }
+    try {
+        var r = await fetch('/api/ai/roi-guard/run?auto_apply=1', { method: 'POST', credentials: 'same-origin' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        renderRoiGuard(d.roi_guard, d.config);
+    } catch (e) {
+        alert('Ошибка ROI Guard: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ Проверить ROI и применить меры'; }
+    }
+}
+async function toggleRoiAutopilot(nextState) {
+    try {
+        var r = await fetch('/api/ai/roi-guard/config', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({enabled: !!nextState})
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        var ab = document.getElementById('roi-auto-btn');
+        if (ab && d.config) {
+            var on = !!d.config.enabled;
+            ab.textContent = on ? '🟢 Автопилот: ВКЛ' : '⏸ Автопилот: ВЫКЛ';
+            ab.setAttribute('onclick', 'toggleRoiAutopilot(' + (!on ? 'true' : 'false') + ')');
+        }
+    } catch (e) {
+        alert('Ошибка настроек ROI Guard: ' + e.message);
+    }
+}
+
+function escH(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function renderCrmHygiene(d) {
+    if (!d) return;
+    var meta = document.getElementById('crm-hyg-meta');
+    if (meta) meta.textContent = 'Обновлено: ' + (d.updated_at || '-');
+    var kpis = document.getElementById('crm-hyg-kpis');
+    if (kpis) {
+        var u3 = d.unprocessed_3h_count || 0, tw = d.tiered_not_work_count || 0, dl = d.deals_no_lead_count || 0;
+        kpis.innerHTML =
+            '<div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);"><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Необработаны &gt;3 часов</div><div class="mono" style="font-size:20px; font-weight:800; color:' + (u3 ? 'var(--red)' : 'var(--green)') + ';">' + u3 + '</div></div>' +
+            '<div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);"><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">С тиром не в работе (с 07.12)</div><div class="mono" style="font-size:20px; font-weight:800; color:' + (tw ? 'var(--yellow)' : 'var(--green)') + ';">' + tw + '</div></div>' +
+            '<div style="padding:10px 12px; border-radius:10px; border:1px solid var(--border-color); background:var(--card-soft);"><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase;">Сделок без LEAD_ID (45д)</div><div class="mono" style="font-size:20px; font-weight:800; color:' + (dl ? 'var(--yellow)' : 'var(--green)') + ';">' + dl + '</div></div>';
+    }
+    var rows = [].concat(d.unprocessed_3h || [], d.tiered_not_work || [], d.deals_no_lead || []);
+    var tb = document.getElementById('crm-hyg-body');
+    if (tb) {
+        if (!rows.length) {
+            tb.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">Отклонений по дисциплине CRM не обнаружено.</td></tr>';
+        } else {
+            tb.innerHTML = rows.slice(0, 45).map(function(hr) {
+                var tierTxt = (hr.tier && hr.tier !== '-') ? (' • Тир: <b>' + escH(hr.tier) + '</b>') : '';
+                return '<tr><td><a href="' + escH(hr.url) + '" target="_blank" rel="noopener" style="color:var(--primary); font-weight:600; text-decoration:none;">' + escH(hr.kind) + ' #' + escH(hr.id) + '</a><div style="font-size:12px; color:var(--text-muted);">' + escH(hr.title) + '</div></td><td><b>' + escH(hr.manager) + '</b></td><td>' + escH(hr.status) + tierTxt + '</td><td class="mono">' + escH(hr.age_h) + ' ч</td><td class="mono" style="font-size:12px;">' + escH(hr.created_at) + '</td></tr>';
+            }).join('');
+        }
+    }
+}
+async function refreshCrmHygiene(btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Синхронизация Bitrix24...'; }
+    try {
+        var r = await fetch('/api/crm/hygiene?refresh=true', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        renderCrmHygiene(await r.json());
+    } catch (e) {
+        alert('Ошибка CRM Гигиены: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 Обновить из Bitrix24'; }
+    }
+}
+var _rsyaImagesCache = [];
+async function loadRsyaAssets(btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Загружаю...'; }
+    var tb = document.getElementById('rsya-ads-body');
+    try {
+        var r = await fetch('/api/direct/rsya-assets', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        if (!d.ok) throw new Error(d.error || 'Ошибка РСЯ');
+        _rsyaImagesCache = d.images || [];
+        var ads = d.ads || [];
+        if (tb) {
+            if (!ads.length) {
+                tb.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Активные объявления РСЯ не найдены.</td></tr>';
+            } else {
+                var opts = _rsyaImagesCache.map(function(im) {
+                    return '<option value="' + escH(im.hash) + '">' + escH(im.name) + ' (' + escH(im.hash.slice(0, 8)) + ')</option>';
+                }).join('');
+                tb.innerHTML = ads.map(function(ad) {
+                    var curH = ad.ad_image_hash ? ('<span class="mono" style="color:var(--green);">' + escH(ad.ad_image_hash) + '</span>') : '<span style="color:var(--red); font-weight:700;">НЕТ КАРТИНКИ</span>';
+                    return '<tr><td><b>' + escH(ad.campaign_name) + '</b><div style="font-size:12px; color:var(--text-muted);">#' + ad.id + ' • ' + escH(ad.title) + '</div></td><td class="mono">' + escH(ad.state) + ' / ' + escH(ad.status) + '</td><td>' + curH + '</td><td><div style="display:flex; gap:6px; align-items:center;"><select id="rsya-sel-' + ad.id + '" style="max-width:210px; padding:5px 8px; border-radius:6px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-main); font-size:12px;">' + (opts || '<option value="">Нет картинок в аккаунте</option>') + '</select><button class="btn" onclick="bindRsyaImage(' + ad.id + ', this)">Привязать</button></div></td></tr>';
+                }).join('');
+            }
+        }
+    } catch (e) {
+        if (tb) tb.innerHTML = '<tr><td colspan="4" style="color:var(--red);">' + escH(e.message) + '</td></tr>';
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 Обновить список РСЯ'; }
+    }
+}
+async function uploadRsyaImage(btn) {
+    var fIn = document.getElementById('rsya-file-input');
+    var uIn = document.getElementById('rsya-url-input');
+    var nIn = document.getElementById('rsya-name-input');
+    var msgEl = document.getElementById('rsya-msg');
+    var name = (nIn && nIn.value.trim()) || '';
+    var file = fIn && fIn.files && fIn.files[0];
+    var urlVal = (uIn && uIn.value.trim()) || '';
+    if (!file && !urlVal) {
+        alert('Выберите JPG/PNG файл или укажите URL изображения.');
+        return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Загружаю...'; }
+    try {
+        var payload = { name: name || (file ? file.name : 'ma_rsya_banner') };
+        if (file) {
+            payload.image_base64 = await new Promise(function(res, rej) {
+                var fr = new FileReader();
+                fr.onload = function() { res(fr.result); };
+                fr.onerror = function() { rej(new Error('Ошибка чтения файла')); };
+                fr.readAsDataURL(file);
+            });
+        } else {
+            payload.image_url = urlVal;
+        }
+        var r = await fetch('/api/direct/adimage/upload', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        var d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+        if (msgEl) msgEl.innerHTML = '<span style="color:var(--green);">✅ Загружено (' + d.width + '×' + d.height + '), AdImageHash: <span class="mono">' + escH(d.ad_image_hash) + '</span></span>';
+        await loadRsyaAssets();
+    } catch (e) {
+        if (msgEl) msgEl.innerHTML = '<span style="color:var(--red);">❌ ' + escH(e.message) + '</span>';
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⬆ Загрузить в Директ'; }
+    }
+}
+async function bindRsyaImage(adId, btn) {
+    var sel = document.getElementById('rsya-sel-' + adId);
+    var hash = sel ? sel.value : '';
+    if (!hash) { alert('Сначала загрузите изображение в Директ.'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+    try {
+        var r = await fetch('/api/direct/ad/' + adId + '/set-image', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ad_image_hash: hash }),
+        });
+        var d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+        await loadRsyaAssets();
+    } catch (e) {
+        alert('Ошибка привязки: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Привязать'; }
+    }
+}
+setTimeout(function() { if (document.getElementById('rsya-ads-body')) loadRsyaAssets(); }, 200);
+</script>
+</body>
+</html>

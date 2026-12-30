@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+ma_analytics.db
+.git/
+*.bak*
+backups/
+logs/
+*.sql
+*.sql.gz
+*.dump

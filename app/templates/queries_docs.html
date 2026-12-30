@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Обновить запросы — Документация функции | SPV Analytics</title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('ma_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            var nxt = cur === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', nxt);
+            try { localStorage.setItem('ma_theme', nxt); } catch (e) {}
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-soft: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #2563eb;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+            --purple: #7c3aed;
+        }
+        html[data-theme="dark"] {
+            --bg-color: #0b1120;
+            --card-bg: #111827;
+            --card-soft: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 28px 60px;
+            line-height: 1.55;
+        }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+        }
+        .btn:hover { border-color: var(--yellow); }
+        .btn-warn { background: var(--yellow); border-color: var(--yellow); color: #ffffff; }
+        .btn-warn:hover { background: #d97706; border-color: #d97706; }
+        .pill-warn {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+            background: rgba(245, 158, 11, 0.14); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+        html[data-theme="dark"] .pill-warn { color: #fbbf24; }
+
+        .hero {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-left: 4px solid var(--yellow);
+            border-radius: 14px; padding: 20px 22px; margin-bottom: 20px;
+            display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+        }
+        .hero h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+        .hero p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .score-box {
+            text-align: center; min-width: 170px; padding: 12px 16px;
+            border-radius: 12px; background: var(--card-soft); border: 1px solid var(--border-color);
+        }
+        .score-val { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--yellow); }
+        .score-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 4px; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .kpi-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; }
+        .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; line-height: 1.15; }
+        .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; }
+        .section-title { font-size: 16px; font-weight: 800; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+        .flow-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; margin-top: 10px; }
+        .flow-step { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 15px; }
+        .flow-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 7px; font-size: 12px; font-weight: 800;
+            background: rgba(245, 158, 11, 0.16); color: #b45309; margin-bottom: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        html[data-theme="dark"] .flow-num { color: #fbbf24; }
+        .flow-step h4 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; }
+        .flow-step p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+        .doc-block { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px 17px; }
+        .doc-block h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; }
+        .doc-block p, .doc-block li { font-size: 13px; color: var(--text-muted); margin: 0 0 6px; }
+        .doc-block ul, .doc-block ol { margin: 6px 0 0; padding-left: 18px; }
+
+        .cols-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color); }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .tag-ok { background: rgba(16,185,129,0.14); color: #059669; }
+        .tag-warn { background: rgba(245,158,11,0.14); color: #b45309; }
+        .tag-info { background: rgba(59,130,246,0.14); color: #2563eb; }
+        .tag-bad { background: rgba(239,68,68,0.14); color: #dc2626; }
+        html[data-theme="dark"] .tag-ok { color: #34d399; }
+        html[data-theme="dark"] .tag-warn { color: #fbbf24; }
+        html[data-theme="dark"] .tag-info { color: #60a5fa; }
+        html[data-theme="dark"] .tag-bad { color: #f87171; }
+
+        @media (max-width: 720px) {
+            body { padding: 16px 14px 40px; }
+            .hero { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="topbar-left">
+            <a href="/" class="btn">← На дашборд</a>
+            <h1>Обновить запросы — Документация функции</h1>
+            <span class="pill-warn">Маршрут: <b class="mono">GET /update_queries</b></span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="toggleTheme()">🌓 Тема</button>
+            <a href="/docs/sync" class="btn">🔄 Обновить Директ и CRM</a>
+            <a href="/docs/events" class="btn">📊 События CRM</a>
+            <a href="/docs/system-health" class="btn">🩺 Система активна</a>
+            {% if user_role != 'viewer' %}
+            <a href="/update_queries" class="btn btn-warn" onclick="return confirm('Запросить из Яндекс.Метрики реальные поисковые фразы для {{ stats.need_update_count }} событий?')">🔎 Обновить запросы сейчас</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="hero">
+        <div>
+            <h2>Что делает кнопка «Обновить запросы»?</h2>
+            <p>
+                Эта функция точечно восстанавливает реальные <b>поисковые фразы пользователей</b> (<span class="mono">utm_term</span>) через API Яндекс.Метрики для лидов и сделок,
+                у которых в CRM определился <span class="mono">ClientID</span>, но вместо фразы записалась пустота, заглушка <span class="mono">---autotargeting</span> (автотаргетинг Директа) или битая раскладка <span class="mono">xnj nen ytn</span>.
+                Доступна пользователям с правами Администратора.
+            </p>
+            <div style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+                Срез БД на: <b class="mono">{{ stats.generated_at }}</b> · Источник: <b class="mono">Яндекс.Метрика #103802181 (ym:s:searchPhrase)</b>
+            </div>
+        </div>
+        <div class="score-box">
+            <div class="score-val">{{ stats.need_update_count }}</div>
+            <div class="score-lbl">В очереди на догрузку</div>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-lbl">Всего записей (Event)</div>
+            <div class="kpi-val">{{ stats.total_events }}</div>
+            <div class="kpi-sub">Все события лидов и сделок</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">С известным ClientID</div>
+            <div class="kpi-val">{{ stats.with_client_id }}</div>
+            <div class="kpi-sub">Доступны для поиска в Метрике</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Фраза определена</div>
+            <div class="kpi-val" style="color:var(--green);">{{ stats.with_query }}</div>
+            <div class="kpi-sub">Реальный поисковый запрос в БД</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Автотаргетинг / пусто</div>
+            <div class="kpi-val" style="color:var(--yellow);">{{ stats.need_update_count }}</div>
+            <div class="kpi-sub">Пусто: <b>{{ stats.empty_term_count }}</b> · Автотарг.: <b>{{ stats.auto_term_count }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Без ClientID («Нет»)</div>
+            <div class="kpi-val">{{ stats.no_client_id }}</div>
+            <div class="kpi-sub">Звонки 8-800 / прямая почта</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Как работает обновление запросов по шагам</span>
+            <span style="font-size:12px; font-weight:600; color:var(--text-muted);">Функция <span class="mono">update_queries()</span> → <span class="mono">fetch_search_query_from_metrika(client_id)</span></span>
+        </div>
+        <div class="flow-steps">
+            <div class="flow-step">
+                <div class="flow-num">1</div>
+                <h4>Выборка кандидатов в БД</h4>
+                <p>Из таблицы <span class="mono">Event</span> отбираются записи, у которых заполнен <span class="mono">client_id</span> (не пусто и не «Нет»), а поле <span class="mono">utm_term</span> равно пустой строке, <span class="mono">---autotargeting</span> или содержит <span class="mono">xnj nen ytn</span>.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">2</div>
+                <h4>Запрос к Reporting API Метрики</h4>
+                <p>Для каждого найденного <span class="mono">client_id</span> выполняется запрос <span class="mono">GET stat/v1/data</span> по счётчику <span class="mono">#103802181</span> с измерением <span class="mono">ym:s:searchPhrase</span> и фильтром <span class="mono">ym:s:clientID=='...'</span> за период с <span class="mono">2024-01-01</span> по сегодня.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">3</div>
+                <h4>Запись реальной фразы в БД</h4>
+                <p>Если Яндекс.Метрика возвращает поисковую фразу (из Яндекса/Поиска по визиту клиента), она сохраняется в <span class="mono">Event.utm_term</span> и фиксируется в MySQL.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">4</div>
+                <h4>Эффект для отчётов и ИИ</h4>
+                <p>Обновлённые фразы сразу появляются в «Лидах и Сделках» и вкладке «Запросы и Брак», помогая выявлять мусорные запросы для минус-слов и точные ключи с высокой выручкой.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="cols-2">
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Какие значения <span class="mono">utm_term</span> обновляются</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Значение до нажатия</th>
+                        <th>Почему так возникает</th>
+                        <th>Статус в базе</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="tag tag-warn">---autotargeting</span></td>
+                        <td>Директ подставляет макрос <span class="mono">{keyword}</span> при показе по автотаргетингу без ключевой фразы.</td>
+                        <td class="mono">{{ stats.auto_term_count }} шт.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tag tag-info">Пусто (&quot;&quot;)</span></td>
+                        <td>Заход без <span class="mono">utm_term</span> (SEO-поиск, переход с рекламы РСЯ/бренда, клик по телефону).</td>
+                        <td class="mono">{{ stats.empty_term_count }} шт.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tag tag-bad">xnj nen ytn</span></td>
+                        <td>Старая тестовая/ошибочная метка раскладки («что тут нет»).</td>
+                        <td class="mono">{{ stats.garbage_term_count }} шт.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tag tag-ok">Уже есть запрос</span></td>
+                        <td>Нормальная фраза уже подтянута ранее — кнопка такие строки не перезаписывает.</td>
+                        <td class="mono">{{ stats.with_query }} шт.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Примеры последних определённых запросов в БД</span>
+                <span style="font-size:12px; color:var(--text-muted);">Последние 8 событий с непустым <span class="mono">utm_term</span></span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>CRM ID</th>
+                        <th>Поисковый запрос (<span class="mono">utm_term</span>)</th>
+                        <th>Кампания</th>
+                        <th>Время</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if stats.sample_queries %}
+                        {% for q in stats.sample_queries %}
+                        <tr>
+                            <td class="mono" style="white-space:nowrap;">{{ q.entity_type }} #{{ q.entity_id }}</td>
+                            <td><b>{{ q.utm_term }}</b></td>
+                            <td class="mono" style="color:var(--text-muted);">{{ q.utm_campaign or '—' }}</td>
+                            <td class="mono" style="white-space:nowrap;">{{ q.time }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" style="color:var(--text-muted);">Пока нет событий с заполненной поисковой фразой.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Частые вопросы и ограничения</span>
+        </div>
+        <div class="doc-grid">
+            <div class="doc-block">
+                <h3>1. Почему у части строк с автотаргетингом фраза остаётся?</h3>
+                <ul>
+                    <li>По кампаниям <b>РСЯ</b> или при визитах с включённой защитой приватности Яндекс.Метрика не всегда отдаёт поле <span class="mono">ym:s:searchPhrase</span> (в РСЯ пользователь переходил не из поисковой выдачи).</li>
+                    <li>Если Метрика вернула пустое значение, система безопасно оставляет текущее значение <span class="mono">utm_term</span> без порчи данных.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>2. Почему не обновляются звонки 8-800 и почта без ClientID?</h3>
+                <ul>
+                    <li>Поиск в Метрике идёт строго по браузерному идентификатору <span class="mono">ym:s:clientID</span>.</li>
+                    <li>Для звонков 8-800 и писем без <span class="mono">ClientID</span> данные передаются через <b>CDP (тел./email)</b> и расшифровки <b>Whisper</b> в разделе «📞 Звонки 8-800».</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>3. Влияет ли кнопка на Битрикс24 или Яндекс.Директ?</h3>
+                <ul>
+                    <li>Нет, она <b>не меняет</b> настройки кампаний Директа и не перезаписывает поля карточек в Битрикс24.</li>
+                    <li>Обновляется только столбец <span class="mono">utm_term</span> в локальной аналитической таблице <span class="mono">Event</span> дашборда.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>4. Когда лучше нажимать «Обновить запросы»?</h3>
+                <ul>
+                    <li>После кнопки <b>«Обновить Директ и CRM»</b>, если вы видите в свежих поисковых лидах пометку <span class="mono">---autotargeting</span>.</li>
+                    <li>Перед разбором минус-слов во вкладке <b>«🔎 Запросы и Брак»</b> для более полной картины по реальным фразам клиентов.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

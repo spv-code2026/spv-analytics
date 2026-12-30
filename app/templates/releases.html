@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Релизы и история изменений | SPV Analytics</title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('ma_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --ok-bg: #ecfdf5;
+            --ok-border: #a7f3d0;
+            --ok-text: #065f46;
+            --old-bg: #fef2f2;
+            --old-border: #fecaca;
+            --old-text: #991b1b;
+            --warn-bg: #fffbeb;
+            --warn-border: #fde68a;
+            --warn-text: #92400e;
+            --chip-bg: #f1f5f9;
+        }
+        [data-theme="dark"] {
+            --bg: #0b1120;
+            --card: #111827;
+            --border: #1f2937;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --primary: #60a5fa;
+            --ok-bg: rgba(16, 185, 129, 0.12);
+            --ok-border: rgba(16, 185, 129, 0.35);
+            --ok-text: #6ee7b7;
+            --old-bg: rgba(239, 68, 68, 0.12);
+            --old-border: rgba(239, 68, 68, 0.35);
+            --old-text: #fca5a5;
+            --warn-bg: rgba(245, 158, 11, 0.12);
+            --warn-border: rgba(245, 158, 11, 0.35);
+            --warn-text: #fcd34d;
+            --chip-bg: #1e293b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .brand h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+        .ver-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 999px;
+            background: rgba(37, 99, 235, 0.12); color: var(--primary);
+            font-size: 12.5px; font-weight: 700;
+        }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); text-decoration: none;
+            font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .btn:hover { border-color: var(--primary); }
+        .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .status-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px; margin-bottom: 18px;
+        }
+        .stat-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 14px 16px;
+        }
+        .stat-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+        .stat-val { font-size: 18px; font-weight: 800; margin-top: 4px; }
+        .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .badge-ok { color: var(--ok-text); }
+        .badge-warn { color: var(--warn-text); }
+        .badge-err { color: var(--old-text); }
+        .toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; flex-wrap: wrap; margin: 18px 0;
+        }
+        .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+        .fbtn {
+            padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+        }
+        .fbtn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+        [data-theme="dark"] .fbtn.active { background: #3b82f6; border-color: #3b82f6; }
+        .search {
+            min-width: 240px; padding: 7px 12px; border-radius: 8px;
+            border: 1px solid var(--border); background: var(--card); color: var(--text);
+            font-size: 13px;
+        }
+        .release-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 20px; margin-bottom: 18px;
+        }
+        .rel-head {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border);
+            padding-bottom: 14px; margin-bottom: 14px;
+        }
+        .rel-title { font-size: 19px; font-weight: 800; margin: 0 0 4px; }
+        .rel-meta { font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .tag-cur {
+            padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+            background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok-text);
+        }
+        .tag-arch {
+            padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+            background: var(--chip-bg); border: 1px solid var(--border); color: var(--muted);
+        }
+        .rel-summary { font-size: 14px; color: var(--text); margin: 0 0 16px; }
+        .change-item {
+            border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+            margin-bottom: 12px; background: var(--card);
+        }
+        .change-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+        .change-title { font-size: 14.5px; font-weight: 700; }
+        .ctype {
+            font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            background: var(--chip-bg); border: 1px solid var(--border); color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .ba-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 760px) { .ba-grid { grid-template-columns: 1fr; } }
+        .ba-box { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+        .ba-old { background: var(--old-bg); border: 1px solid var(--old-border); }
+        .ba-new { background: var(--ok-bg); border: 1px solid var(--ok-border); }
+        .ba-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+        .ba-old .ba-label { color: var(--old-text); }
+        .ba-new .ba-label { color: var(--ok-text); }
+        .impact { margin-top: 9px; font-size: 12.5px; color: var(--muted); }
+        .impact b { color: var(--text); }
+        .empty { text-align: center; padding: 28px; color: var(--muted); font-size: 14px; display: none; }
+        .flow-note {
+            background: var(--card); border: 1px dashed var(--border); border-radius: 10px;
+            padding: 12px 16px; font-size: 12.5px; color: var(--muted); margin-bottom: 18px;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="brand">
+            <h1>Журнал релизов SPV Analytics</h1>
+            <span class="ver-pill">spv-analytics v{{ current_version }}</span>
+        </div>
+        <div class="actions">
+            <button type="button" class="btn" onclick="toggleTheme()">Сменить тему</button>
+            <a href="/docs" class="btn">Документация</a>
+            <a href="/" class="btn btn-primary">К дашборду</a>
+        </div>
+    </div>
+
+    <div class="status-grid">
+        <div class="stat-card">
+            <div class="stat-label">Текущая версия</div>
+            <div class="stat-val">spv-analytics v{{ current_version }}</div>
+            <div class="stat-sub">Git-тег: {{ deploy_status.tag or ('v' ~ current_version) }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Статус авто-обновления (VDS)</div>
+            {% set st = deploy_status.state or 'PENDING' %}
+            <div class="stat-val {% if st in ['UP_TO_DATE', 'DEPLOY_OK'] %}badge-ok{% elif st == 'ROLLED_BACK' %}badge-err{% else %}badge-warn{% endif %}">
+                {% if st == 'UP_TO_DATE' %}Актуальный релиз{% elif st == 'DEPLOY_OK' %}Обновлено успешно{% elif st == 'ROLLED_BACK' %}Выполнен авто-откат{% else %}Ожидание проверки{% endif %}
+            </div>
+            <div class="stat-sub">
+                {% if deploy_status.local_commit %}
+                    Сервер: {{ deploy_status.local_commit }} / GitHub: {{ deploy_status.remote_commit or deploy_status.local_commit }}
+                {% else %}
+                    Файл статуса появится после первого запуска авто-деплоя на VDS
+                {% endif %}
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Последняя проверка GitHub</div>
+            <div class="stat-val">{{ deploy_status.checked_at or '—' }}</div>
+            <div class="stat-sub">Автоматически каждые 3 минуты (через Deploy Key)</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Всего релизов в журнале</div>
+            <div class="stat-val">{{ releases | length }}</div>
+            <div class="stat-sub">Всего описанных изменений: {{ total_changes }}</div>
+        </div>
+    </div>
+
+    <div class="flow-note">
+        <b>Как работает выпуск релизов:</b> доработки делаются на рабочем ПК → пушатся в приватный GitHub с новым номером в <code>VERSION</code> и записью в <code>app/releases.json</code> → сервер <b>10.0.0.10</b> сам проверяет GitHub каждые 3 минуты, обновляется, проверяет ответ <code>HTTP 401</code> и при любой ошибке автоматически откатывается на прошлую рабочую версию.
+    </div>
+
+    <div class="toolbar">
+        <div class="filters">
+            <button type="button" class="fbtn active" data-filter="all" onclick="setFilter('all', this)">Все</button>
+            <button type="button" class="fbtn" data-filter="feature" onclick="setFilter('feature', this)">Новые функции</button>
+            <button type="button" class="fbtn" data-filter="infra" onclick="setFilter('infra', this)">Инфраструктура</button>
+            <button type="button" class="fbtn" data-filter="ads" onclick="setFilter('ads', this)">Директ / Реклама</button>
+            <button type="button" class="fbtn" data-filter="fix" onclick="setFilter('fix', this)">Исправления</button>
+            <button type="button" class="fbtn" data-filter="ui" onclick="setFilter('ui', this)">Интерфейс</button>
+        </div>
+        <input type="text" id="rel-search" class="search" placeholder="Поиск по версиям и изменениям..." oninput="applyFilters()">
+    </div>
+
+    <div id="rel-list">
+        {% for rel in releases %}
+        <article class="release-card" data-release="{{ rel.version }}">
+            <div class="rel-head">
+                <div>
+                    <h2 class="rel-title">{{ rel.product or 'spv-analytics' }} — версия {{ rel.version }}: {{ rel.title }}</h2>
+                    <div class="rel-meta">
+                        <span>Дата и время: <b>{{ rel.released_at }}</b></span>
+                        <span>·</span>
+                        <span>Тег: <code>{{ rel.tag }}</code></span>
+                        <span>·</span>
+                        <span>Пунктов: {{ rel.changes | length }}</span>
+                    </div>
+                </div>
+                {% if loop.first %}
+                    <span class="tag-cur">Текущий релиз</span>
+                {% else %}
+                    <span class="tag-arch">Предыдущий релиз</span>
+                {% endif %}
+            </div>
+            <p class="rel-summary">{{ rel.summary }}</p>
+            {% for ch in rel.changes %}
+            <div class="change-item" data-type="{{ ch.type }}">
+                <div class="change-head">
+                    <span class="ctype">{{ ch.type_label }}</span>
+                    <span class="change-title">{{ ch.title }}</span>
+                </div>
+                <div class="ba-grid">
+                    <div class="ba-box ba-old">
+                        <div class="ba-label">Как было</div>
+                        <div>{{ ch.before }}</div>
+                    </div>
+                    <div class="ba-box ba-new">
+                        <div class="ba-label">Как стало</div>
+                        <div>{{ ch.after }}</div>
+                    </div>
+                </div>
+                {% if ch.impact %}
+                <div class="impact"><b>Результат / зачем:</b> {{ ch.impact }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </article>
+        {% endfor %}
+    </div>
+    <div id="rel-empty" class="empty">По выбранному фильтру или поиску изменений не найдено.</div>
+</div>
+
+<script>
+    var activeType = 'all';
+    function toggleTheme() {
+        var cur = document.documentElement.getAttribute('data-theme') || 'light';
+        var next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('ma_theme', next); } catch (e) {}
+    }
+    function setFilter(t, btn) {
+        activeType = t;
+        document.querySelectorAll('.fbtn').forEach(function(b) { b.classList.remove('active'); });
+        if (btn) btn.classList.add('active');
+        applyFilters();
+    }
+    function applyFilters() {
+        var q = (document.getElementById('rel-search').value || '').trim().toLowerCase();
+        var visibleReleases = 0;
+        document.querySelectorAll('.release-card').forEach(function(card) {
+            var visibleItems = 0;
+            card.querySelectorAll('.change-item').forEach(function(item) {
+                var okType = (activeType === 'all') || (item.getAttribute('data-type') === activeType);
+                var okQ = !q || item.textContent.toLowerCase().indexOf(q) !== -1 || card.getAttribute('data-release').indexOf(q) !== -1;
+                if (okType && okQ) {
+                    item.style.display = '';
+                    visibleItems++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            if (visibleItems > 0) {
+                card.style.display = '';
+                visibleReleases++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+        document.getElementById('rel-empty').style.display = visibleReleases === 0 ? 'block' : 'none';
+    }
+</script>
+</body>
+</html>

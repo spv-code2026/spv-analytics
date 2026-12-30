@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: ma_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+      MYSQL_DATABASE: ma_analytics
+      MYSQL_USER: ${DB_USER:-ma_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ma_password}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: ma_web
+    restart: always
+    ports:
+      - "8080:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - whisper_cache:/root/.cache/huggingface
+      - ./logs:/code/logs:ro
+      - ./VERSION:/code/VERSION:ro
+    environment:
+      - DATABASE_URL=mysql+pymysql://${DB_USER:-ma_user}:${DB_PASSWORD:-ma_password}@db:3306/ma_analytics
+
+volumes:
+  db_data:
+  whisper_cache:

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROI Guard и SPV-AI — документация и срочные меры | SPV Analytics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('ma_theme') || 'dark';
+                document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-soft: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #3b82f6;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+        }
+        html[data-theme="dark"] {
+            --bg-color: #0b1120;
+            --card-bg: #111827;
+            --card-soft: #172033;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #263244;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 28px 60px;
+            line-height: 1.55;
+        }
+        .wrap { max-width: 1220px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+        }
+        .btn:hover { border-color: var(--primary); }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+
+        .light-pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700;
+            border: 1px solid transparent;
+        }
+        .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+        .light-green { background: rgba(16, 185, 129, 0.12); color: #059669; border-color: rgba(16, 185, 129, 0.35); }
+        .light-green .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
+        html[data-theme="dark"] .light-green { color: #34d399; }
+        .light-yellow { background: rgba(245, 158, 11, 0.14); color: #b45309; border-color: rgba(245, 158, 11, 0.42); }
+        .light-yellow .dot { background: var(--yellow); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25); }
+        html[data-theme="dark"] .light-yellow { color: #fbbf24; }
+        .light-red { background: rgba(239, 68, 68, 0.14); color: #dc2626; border-color: rgba(239, 68, 68, 0.45); }
+        .light-red .dot { background: var(--red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26); }
+        html[data-theme="dark"] .light-red { color: #f87171; }
+
+        .hero {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px;
+            padding: 20px 22px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+        }
+        .hero.border-green { border-left: 4px solid var(--green); }
+        .hero.border-yellow { border-left: 4px solid var(--yellow); }
+        .hero.border-red { border-left: 4px solid var(--red); }
+        .hero h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+        .hero p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .score-box {
+            text-align: center; min-width: 155px; padding: 12px 16px;
+            border-radius: 12px; background: var(--card-soft); border: 1px solid var(--border-color);
+        }
+        .score-val { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 800; line-height: 1.15; }
+        .score-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 4px; }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; }
+        .section-title { font-size: 16px; font-weight: 800; margin: 0 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .kpi { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; }
+        .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; }
+        .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
+        .doc-block { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 18px; }
+        .doc-block h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; }
+        .doc-block p, .doc-block li { font-size: 13px; color: var(--text-muted); margin: 0 0 6px; }
+        .doc-block ul { margin: 6px 0 0; padding-left: 18px; }
+
+        .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+        .tl-card { border-radius: 10px; padding: 13px 15px; border: 1px solid var(--border-color); background: var(--card-soft); }
+        .tl-head { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13.5px; margin-bottom: 5px; }
+        .tl-desc { font-size: 12.5px; color: var(--text-muted); }
+
+        .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+        .cfg-field { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 10px; padding: 11px 13px; }
+        .cfg-field label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+        .cfg-field input {
+            width: 100%; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border-color);
+            background: var(--card-bg); color: var(--text-main); font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700;
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .badge-win { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(16,185,129,0.14); color:#059669; }
+        html[data-theme="dark"] .badge-win { color:#34d399; }
+        .waste-item { padding: 11px 14px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.38); background: rgba(245,158,11,0.07); margin-bottom: 9px; }
+        .waste-item.crit { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
+        .act-item { padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border-color); background: var(--card-soft); margin-bottom: 8px; }
+        @media (max-width: 720px) {
+            body { padding: 16px 14px 40px; }
+            .hero { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+{% set rg = roi_guard if roi_guard is defined and roi_guard else {} %}
+{% set rgs = rg.get('summary', {}) %}
+{% set rgc = roi_config if roi_config is defined and roi_config else {} %}
+{% set rg_on = rgc.get('enabled', rgs.get('enabled', True)) %}
+{% set rg_light = rgs.get('status_light', 'green') if rgs.get('status_light') in ['green', 'yellow', 'red'] else 'green' %}
+<div class="wrap">
+    <div class="topbar">
+        <div class="topbar-left">
+            <a href="/" class="btn">← На дашборд</a>
+            <a href="/docs/system-health" class="btn">🩺 AI-сканер (8 контуров)</a>
+            <h1>🛡️ ROI Guard и SPV-AI — контроль окупаемости</h1>
+            <span id="roi-top-pill" class="light-pill light-{{ rg_light }}">
+                <span class="dot"></span>
+                <span id="roi-top-label">
+                    {% if rgs.get('critical_count', 0) > 0 %}ROI: критично ({{ rgs.get('critical_count', 0) }})
+                    {% elif rgs.get('wasted_cost_30d', 0) > 0 %}ROI: слив {{ "{:,}".format(rgs.get('wasted_cost_30d', 0)).replace(",", " ") }} ₽
+                    {% else %}ROI: норма{% endif %}
+                </span>
+            </span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn" id="theme-btn" onclick="toggleTheme()">☀️ Светлая</button>
+            <button type="button" class="btn" id="roi-auto-btn" onclick="toggleRoiAutopilot({{ 'false' if rg_on else 'true' }})">
+                {% if rg_on %}🟢 Автопилот: ВКЛ{% else %}⏸ Автопилот: ВЫКЛ{% endif %}
+            </button>
+            <button type="button" class="btn btn-primary" id="roi-run-btn" onclick="runRoiNow()">⚡ Проверить ROI и применить меры</button>
+        </div>
+    </div>
+
+    <div class="hero border-{{ rg_light }}" id="roi-hero">
+        <div>
+            <h2 id="roi-hero-title">
+                {% if rgs.get('critical_count', 0) > 0 %}
+                    Обнаружен критичный слив бюджета без возврата в CRM
+                {% elif rgs.get('wasted_cost_30d', 0) > 0 %}
+                    Что означает «ROI: слив {{ "{:,}".format(rgs.get('wasted_cost_30d', 0)).replace(",", " ") }} ₽» в шапке
+                {% else %}
+                    Все активные расходы дают отдачу в CRM или находятся в безопасном прогреве
+                {% endif %}
+            </h2>
+            <p id="roi-hero-desc">
+                Этот индикатор в реальном времени суммирует расход за 30 дней по <b>активным (ON) кампаниям Директа</b>, у которых прямо сейчас <b>0 лидов в Bitrix24 и 0 ₽ выручки</b>.
+                ML-модель <b>{{ rgs.get('spv_ai_champion', 'SPV-AI') }}</b> и фоновый контур <b>ROI Guard</b> проверяют кампании каждые 5 минут и заранее включают защиту до достижения критических потерь.
+            </p>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:8px;" id="roi-meta">
+                Последняя проверка: <b class="mono">{{ rg.get('updated_at', '-') }}</b> · Триггер: <b class="mono">{{ rg.get('trigger', '-') }}</b> · Модель ИИ: <b class="mono">{{ rgs.get('spv_ai_champion', 'SPV-AI') }}</b>
+            </div>
+        </div>
+        <div class="score-box">
+            <div class="score-val" id="roi-hero-waste" style="color:{% if rg_light == 'red' %}var(--red){% elif rg_light == 'yellow' %}var(--yellow){% else %}var(--green){% endif %};">
+                {{ "{:,}".format(rgs.get('wasted_cost_30d', 0)).replace(",", " ") }} ₽
+            </div>
+            <div class="score-lbl">Без возврата 30д</div>
+        </div>
+    </div>
+
+    <div class="kpis" id="roi-kpis">
+        <div class="kpi">
+            <div class="kpi-lbl">Расход Директа (30д / 90д)</div>
+            <div class="kpi-val">{{ "{:,}".format(rgs.get('cost_30d', 0)).replace(",", " ") }} ₽</div>
+            <div class="kpi-sub">За 90д: <b class="mono">{{ "{:,}".format(rgs.get('cost_90d', 0)).replace(",", " ") }} ₽</b> · Активных: <b class="mono">{{ rgs.get('active_count', 0) }}</b></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-lbl">Лиды CRM из Директа (30д)</div>
+            <div class="kpi-val">{{ rgs.get('leads_30d', 0) }}</div>
+            <div class="kpi-sub">Качеств. (с 07.12: 1–2 ур. + В работе): <b class="mono">{{ rgs.get('qual_30d', 0) }}</b> · B2B-защита: <b class="mono">{{ rgs.get('protected_count', 0) }}</b></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-lbl">Выручка 90д + Pipeline</div>
+            <div class="kpi-val" style="color:{% if rgs.get('revenue_90d', 0) > 0 %}var(--green){% else %}var(--text-main){% endif %};">{{ "{:,}".format(rgs.get('revenue_90d', 0)).replace(",", " ") }} ₽</div>
+            <div class="kpi-sub">В работе (Pipeline): <b class="mono">{{ "{:,}".format(rgs.get('pipeline_90d', 0)).replace(",", " ") }} ₽</b> · ROMI: <b class="mono">{{ rgs.get('romi_90d_pct', 0) }}%</b></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-lbl">Модель SPV-AI в контуре</div>
+            <div class="kpi-val" style="font-size:17px;">{{ rgs.get('spv_ai_champion', 'SPV-AI') }}</div>
+            <div class="kpi-sub">Критичных: <b class="mono">{{ rgs.get('critical_count', 0) }}</b> · Сливающих: <b class="mono">{{ rgs.get('bleeding_count', 0) }}</b></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>🔍 Из чего прямо сейчас сложился показатель «ROI: слив»</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Детализация до рубля по активным кампаниям</span>
+        </div>
+        <div id="roi-waste-breakdown">
+            {% set wb = rgs.get('waste_breakdown') or [] %}
+            {% if wb %}
+                {% for w in wb %}
+                <div class="waste-item {% if w.roi_status == 'critical' %}crit{% endif %}">
+                    <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-weight:700; font-size:13.5px;">
+                        <span>#{{ w.cid }} · {{ w.name }}</span>
+                        <span class="mono">{{ "{:,}".format(w.cost_30d).replace(",", " ") }} ₽ за 30д (14д: {{ "{:,}".format(w.cost_14d).replace(",", " ") }} ₽) · Лидов: {{ w.leads_30d }}</span>
+                    </div>
+                    <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">{{ w.reason }}</div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="act-item">Сейчас среди активных кампаний нет расходов без лидов или выручки.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>📊 Матрица окупаемости кампаний (Расходы → SPV-AI → Лиды → Pipeline → Выручка)</span>
+        </div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Кампания</th>
+                        <th>Статус</th>
+                        <th>Расход 14д / 30д / 90д</th>
+                        <th>Лиды 30д (Кач.)</th>
+                        <th>SPV-AI скор</th>
+                        <th>Выручка / Pipeline 90д</th>
+                        <th>Стратегия / Лимит</th>
+                        <th>Вердикт ROI Guard</th>
+                    </tr>
+                </thead>
+                <tbody id="roi-camps-tbody">
+                    {% for c in (rg.get('campaigns') or []) %}
+                    <tr>
+                        <td><b>{{ c.name }}</b><div class="mono" style="font-size:11px; color:var(--text-muted);">#{{ c.cid }}</div></td>
+                        <td class="mono">{{ c.state }}</td>
+                        <td class="mono">{{ "{:,}".format(c.cost_14d).replace(",", " ") }} / {{ "{:,}".format(c.cost_30d).replace(",", " ") }} / {{ "{:,}".format(c.cost_90d).replace(",", " ") }} ₽</td>
+                        <td class="mono">{{ c.leads_30d }} ({{ c.qual_30d }})</td>
+                        <td class="mono">{% if c.spv_ai_prob is not none %}{{ c.spv_ai_prob }}%{% else %}-{% endif %}</td>
+                        <td class="mono">
+                            {% if c.revenue_90d > 0 %}<b style="color:var(--green);">{{ "{:,}".format(c.revenue_90d).replace(",", " ") }} ₽</b>{% else %}0 ₽{% endif %}
+                            {% if c.pipeline_90d %}<div style="font-size:11px; color:var(--text-muted);">Pipeline: {{ "{:,}".format(c.pipeline_90d).replace(",", " ") }} ₽</div>{% endif %}
+                        </td>
+                        <td class="mono" style="font-size:11.5px;">{{ c.strategy_type or '-' }}{% if c.goal_id %} · цель {{ c.goal_id }}{% endif %}<br>{{ "{:,}".format(c.weekly_rub or 0).replace(",", " ") }} ₽/нед{% if c.bid_ceiling_rub %} · max {{ c.bid_ceiling_rub }} ₽{% endif %}</td>
+                        <td>
+                            {% if c.roi_status == 'critical' %}<span style="color:var(--red); font-weight:700;">🔴 {{ c.roi_label }}</span>
+                            {% elif c.roi_status == 'bleeding' %}<span style="color:var(--yellow); font-weight:700;">🟡 {{ c.roi_label }}</span>
+                            {% elif c.roi_status in ('profitable', 'working_b2b') %}<span class="badge-win">🟢 {{ c.roi_label }}</span>
+                            {% else %}<span style="color:var(--text-muted);">{{ c.roi_label }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>⚙️ Пороги автопилота и эскалации мер</span>
+            <button type="button" class="btn btn-primary" onclick="saveRoiThresholds(this)">💾 Сохранить пороги защиты</button>
+        </div>
+        <div class="cfg-grid">
+            <div class="cfg-field">
+                <label>Ранняя чистка (14д, ₽, 0 лидов)</label>
+                <input type="number" id="cfg-early_bleed_rub" value="{{ rgc.get('early_bleed_rub', 450) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Урезать бюджет -50% (14д, ₽, 0 лидов)</label>
+                <input type="number" id="cfg-zero_leads_trim_rub" value="{{ rgc.get('zero_leads_trim_rub', 1500) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Экстренная пауза (14д, ₽, 0 лидов)</label>
+                <input type="number" id="cfg-zero_leads_pause_rub" value="{{ rgc.get('zero_leads_pause_rub', 4000) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Экстренная пауза (30д, ₽, 0 лидов)</label>
+                <input type="number" id="cfg-zero_leads_pause_30d_rub" value="{{ rgc.get('zero_leads_pause_30d_rub', 6000) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Урезать без качеств. лидов (30д, ₽)</label>
+                <input type="number" id="cfg-no_qual_30d_trim_rub" value="{{ rgc.get('no_qual_30d_trim_rub', 10000) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Пауза без выручки (90д, ₽, 0 лидов 30д)</label>
+                <input type="number" id="cfg-no_revenue_90d_pause_rub" value="{{ rgc.get('no_revenue_90d_pause_rub', 25000) }}">
+            </div>
+            <div class="cfg-field">
+                <label>Пауза между правками (cooldown, ч)</label>
+                <input type="number" id="cfg-cooldown_hours" value="{{ rgc.get('cooldown_hours', 12) }}">
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>📘 Документация: как ROI Guard и SPV-AI работают по всей системе</span>
+            <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Архитектура v2.0 (SPV-AI + ROI Guard)</span>
+        </div>
+
+        <div class="legend-grid">
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--green);"></span> 🟢 ROI: норма</div>
+                <div class="tl-desc">Активные кампании приносят лиды/выручку в Bitrix24 либо расход пока ниже порога ранней реакции ({{ rgc.get('early_bleed_rub', 450) }} ₽). Токсичных целей и неконтролируемых утечек нет.</div>
+            </div>
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--yellow);"></span> 🟡 ROI: слив X ₽</div>
+                <div class="tl-desc">Сумма расходов за 30д по активным кампаниям, где пока 0 лидов в CRM и 0 ₽ выручки. Система уже включила авто-защиту: чистку запросов (с белым списком B2B-слов), отключение планшетов/TV и сужение автотаргетинга до EXACT.</div>
+            </div>
+            <div class="tl-card">
+                <div class="tl-head"><span class="dot" style="background:var(--red);"></span> 🔴 ROI: критично (N)</div>
+                <div class="tl-desc">Есть активная кампания с токсичной микро-целью (<span class="mono">715955567</span>) или пробившая порог паузы ({{ "{:,}".format(rgc.get('zero_leads_pause_rub', 4000)).replace(",", " ") }} ₽/14д или {{ "{:,}".format(rgc.get('zero_leads_pause_30d_rub', 6000)).replace(",", " ") }} ₽/30д без возврата). В автопилоте система сама переводит стратегию / снижает бюджет / ставит на паузу.</div>
+            </div>
+        </div>
+
+        <div class="doc-grid">
+            <div class="doc-block">
+                <h3>1. Лестница срочных мер (Эскалация)</h3>
+                <ul>
+                    <li><b>Мгновенно (0 ₽):</b> блокировка токсичной микро-цели <span class="mono">715955567 (combo_leads)</span> → перевод на «Максимум кликов» с потолком CPC или на реальную CRM-цель <span class="mono">666033741</span>; остановка буквальной фразы <span class="mono">'autotargeting'</span>; сужение АТ Поиска до <span class="mono">EXACT</span>.</li>
+                    <li><b>Ранняя защита (≥ {{ rgc.get('early_bleed_rub', 450) }} ₽ / 14д):</b> проверка <span class="mono">CRITERIA_PERFORMANCE_REPORT</span> и поисковых запросов — остановка пустых однословных ключей, авто-минус-слова (кроме целевых медицинских терминов и активных фраз), отключение планшетов/Smart TV (-100%) и мобайла (-50% при высоком отказе).</li>
+                    <li><b>Жёсткое торможение (≥ {{ "{:,}".format(rgc.get('zero_leads_trim_rub', 1500)).replace(",", " ") }} ₽ / 14д):</b> автоматическое урезание недельного бюджета на -50% (минимум 1 500 ₽/нед).</li>
+                    <li><b>Экстренная пауза (≥ {{ "{:,}".format(rgc.get('zero_leads_pause_rub', 4000)).replace(",", " ") }} ₽ / 14д или ≥ {{ "{:,}".format(rgc.get('zero_leads_pause_30d_rub', 6000)).replace(",", " ") }} ₽ / 30д):</b> <span class="mono">campaigns.suspend</span> в Директе с сохранением точки отката.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>2. B2B-иммунитет и связка со SPV-AI</h3>
+                <ul>
+                    <li>Медоборудование имеет длинный цикл сделки (недели и месяцы), поэтому <b>ROI Guard никогда не ставит на автопаузу</b> кампании, у которых есть качественные лиды (1–2 ур., с 07.12.2026 + «В работе»), крупный Pipeline в работе или закрытая выручка.</li>
+                    <li>Модель <b>{{ rgs.get('spv_ai_champion', 'SPV-AI') }}</b> оценивает качество свежих лидов и запросов на перспективность до оплаты сделки.</li>
+                    <li>Каждое срабатывание <b>ROI Guard</b> записывается в <span class="mono">AiFeedback</span> и <span class="mono">ai_ops_journal</span>, чтобы дообучать <b>SPV-AI</b> отличать целевые B2B-ключи от мусорного трафика.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>3. Встраивание во все контуры системы</h3>
+                <ul>
+                    <li><b>Фоновый цикл (каждые 5 мин и после синка Директа):</b> <span class="mono">reconcile</span> и <span class="mono">auto_sync_direct</span> запускают автономный мозг → <b>ROI Guard</b> проверяет живой Директ API v5 и CRM до расчёта индекса здоровья.</li>
+                    <li><b>Direct Architect и Campaign Advisor:</b> физически заблокирована постановка цели <span class="mono">715955567</span> при генерации и переключении стратегий; любое действие <b>ROI Guard</b> откатывается в один клик через журнал кампании.</li>
+                    <li><b>AI-сканер и шапка дашборда:</b> контуры #2 и #8 штрафуют индекс здоровья при обнаружении слива и обновляют индикатор <span class="mono">🛡️ ROI</span> раз в минуту.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title"><span>⚡ Журнал срочных мер ROI Guard</span></div>
+        <div id="roi-actions-list">
+            {% set racts = rg.get('recent_actions') or rg.get('actions_taken') or [] %}
+            {% if racts %}
+                {% for a in racts[:20] %}
+                <div class="act-item">
+                    <div style="font-weight:700; font-size:13px;">{% if a.ok %}✅{% else %}⚠️{% endif %} <span class="mono" style="font-size:11.5px; color:var(--text-muted);">{{ a.at }}</span> — {{ a.title }}</div>
+                    {% if a.detail %}<div style="font-size:12px; color:var(--text-muted); margin-top:3px;">{{ a.detail }}</div>{% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="act-item">Срочных вмешательств не зафиксировано.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('ma_theme', t); } catch (e) {}
+    var b = document.getElementById('theme-btn');
+    if (b) b.textContent = (t === 'dark') ? '☀️ Светлая' : '🌙 Тёмная';
+}
+function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+}
+applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+
+function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function(ch) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+    });
+}
+function fmtRub(v) { return Number(v || 0).toLocaleString('ru-RU') + ' ₽'; }
+
+function renderPage(rg, cfg) {
+    if (!rg || !rg.summary) return;
+    var s = rg.summary;
+    var light = (s.status_light === 'red' || s.status_light === 'yellow') ? s.status_light : 'green';
+    var topPill = document.getElementById('roi-top-pill');
+    var topLbl = document.getElementById('roi-top-label');
+    if (topPill) topPill.className = 'light-pill light-' + light;
+    if (topLbl) topLbl.textContent = (s.critical_count > 0) ? ('ROI: критично (' + s.critical_count + ')') : (s.wasted_cost_30d > 0 ? ('ROI: слив ' + fmtRub(s.wasted_cost_30d)) : 'ROI: норма');
+
+    var hero = document.getElementById('roi-hero');
+    if (hero) hero.className = 'hero border-' + light;
+    var hw = document.getElementById('roi-hero-waste');
+    if (hw) {
+        hw.textContent = fmtRub(s.wasted_cost_30d);
+        hw.style.color = light === 'red' ? 'var(--red)' : (light === 'yellow' ? 'var(--yellow)' : 'var(--green)');
+    }
+    var meta = document.getElementById('roi-meta');
+    if (meta) meta.innerHTML = 'Последняя проверка: <b class="mono">' + esc(rg.updated_at) + '</b> · Триггер: <b class="mono">' + esc(rg.trigger) + '</b> · Модель ИИ: <b class="mono">' + esc(s.spv_ai_champion || 'SPV-AI') + '</b>';
+
+    var wbBox = document.getElementById('roi-waste-breakdown');
+    if (wbBox) {
+        var wb = s.waste_breakdown || [];
+        wbBox.innerHTML = wb.length ? wb.map(function(w) {
+            return '<div class="waste-item ' + (w.roi_status === 'critical' ? 'crit' : '') + '"><div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-weight:700; font-size:13.5px;"><span>#' + esc(w.cid) + ' · ' + esc(w.name) + '</span><span class="mono">' + esc(fmtRub(w.cost_30d)) + ' за 30д (14д: ' + esc(fmtRub(w.cost_14d)) + ') · Лидов: ' + esc(w.leads_30d) + '</span></div><div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">' + esc(w.reason) + '</div></div>';
+        }).join('') : '<div class="act-item">Сейчас среди активных кампаний нет расходов без лидов или выручки.</div>';
+    }
+
+    var tb = document.getElementById('roi-camps-tbody');
+    if (tb && Array.isArray(rg.campaigns)) {
+        tb.innerHTML = rg.campaigns.map(function(c) {
+            var badge = (c.roi_status === 'critical')
+                ? '<span style="color:var(--red); font-weight:700;">🔴 ' + esc(c.roi_label) + '</span>'
+                : (c.roi_status === 'bleeding')
+                    ? '<span style="color:var(--yellow); font-weight:700;">🟡 ' + esc(c.roi_label) + '</span>'
+                    : (c.roi_status === 'profitable' || c.roi_status === 'working_b2b')
+                        ? '<span class="badge-win">🟢 ' + esc(c.roi_label) + '</span>'
+                        : '<span style="color:var(--text-muted);">' + esc(c.roi_label) + '</span>';
+            var revTxt = (c.revenue_90d > 0 ? '<b style="color:var(--green);">' + esc(fmtRub(c.revenue_90d)) + '</b>' : '0 ₽') + (c.pipeline_90d ? '<div style="font-size:11px; color:var(--text-muted);">Pipeline: ' + esc(fmtRub(c.pipeline_90d)) + '</div>' : '');
+            var strat = esc(c.strategy_type || '-') + (c.goal_id ? ' · цель ' + esc(c.goal_id) : '') + '<br>' + esc(fmtRub(c.weekly_rub || 0)) + '/нед' + (c.bid_ceiling_rub ? ' · max ' + esc(c.bid_ceiling_rub) + ' ₽' : '');
+            return '<tr><td><b>' + esc(c.name) + '</b><div class="mono" style="font-size:11px; color:var(--text-muted);">#' + esc(c.cid) + '</div></td><td class="mono">' + esc(c.state) + '</td><td class="mono">' + esc((c.cost_14d||0).toLocaleString('ru-RU')) + ' / ' + esc((c.cost_30d||0).toLocaleString('ru-RU')) + ' / ' + esc(fmtRub(c.cost_90d||0)) + '</td><td class="mono">' + esc(c.leads_30d) + ' (' + esc(c.qual_30d) + ')</td><td class="mono">' + (c.spv_ai_prob != null ? esc(c.spv_ai_prob) + '%' : '-') + '</td><td class="mono">' + revTxt + '</td><td class="mono" style="font-size:11.5px;">' + strat + '</td><td>' + badge + '</td></tr>';
+        }).join('');
+    }
+
+    var al = document.getElementById('roi-actions-list');
+    var acts = rg.recent_actions || rg.actions_taken || [];
+    if (al) {
+        al.innerHTML = acts.length ? acts.slice(0, 20).map(function(a) {
+            return '<div class="act-item"><div style="font-weight:700; font-size:13px;">' + (a.ok ? '✅' : '⚠️') + ' <span class="mono" style="font-size:11.5px; color:var(--text-muted);">' + esc(a.at) + '</span> — ' + esc(a.title) + '</div>' + (a.detail ? '<div style="font-size:12px; color:var(--text-muted); margin-top:3px;">' + esc(a.detail) + '</div>' : '') + '</div>';
+        }).join('') : '<div class="act-item">Срочных вмешательств не зафиксировано.</div>';
+    }
+}
+
+async function runRoiNow() {
+    var btn = document.getElementById('roi-run-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Проверяю ROI и SPV-AI...'; }
+    try {
+        var r = await fetch('/api/ai/roi-guard/run?auto_apply=1', { method: 'POST', credentials: 'same-origin' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        renderPage(d.roi_guard, d.config);
+    } catch (e) {
+        alert('Ошибка ROI Guard: ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ Проверить ROI и применить меры'; }
+    }
+}
+
+async function toggleRoiAutopilot(nextState) {
+    try {
+        var r = await fetch('/api/ai/roi-guard/config', {
+            method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({enabled: !!nextState})
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var d = await r.json();
+        var ab = document.getElementById('roi-auto-btn');
+        if (ab && d.config) {
+            var on = !!d.config.enabled;
+            ab.textContent = on ? '🟢 Автопилот: ВКЛ' : '⏸ Автопилот: ВЫКЛ';
+            ab.setAttribute('onclick', 'toggleRoiAutopilot(' + (!on ? 'true' : 'false') + ')');
+        }
+    } catch (e) {
+        alert('Ошибка настроек: ' + e.message);
+    }
+}
+
+async function saveRoiThresholds(btn) {
+    var orig = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Сохраняю...'; }
+    try {
+        var keys = ['early_bleed_rub', 'zero_leads_trim_rub', 'zero_leads_pause_rub', 'zero_leads_pause_30d_rub', 'no_qual_30d_trim_rub', 'no_revenue_90d_pause_rub', 'cooldown_hours'];
+        var payload = {};
+        keys.forEach(function(k) {
+            var el = document.getElementById('cfg-' + k);
+            if (el && el.value) payload[k] = Number(el.value);
+        });
+        var r = await fetch('/api/ai/roi-guard/config', {
+            method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (btn) btn.textContent = '✅ Пороги сохранены';
+        setTimeout(function(){ if (btn) btn.textContent = orig; }, 1800);
+    } catch (e) {
+        alert('Ошибка сохранения порогов: ' + e.message);
+        if (btn) btn.textContent = orig;
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

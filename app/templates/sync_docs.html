@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Обновить Директ и CRM — Документация синхронизации | SPV Analytics</title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('ma_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            var nxt = cur === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', nxt);
+            try { localStorage.setItem('ma_theme', nxt); } catch (e) {}
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-soft: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --primary: #2563eb;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+            --purple: #7c3aed;
+        }
+        html[data-theme="dark"] {
+            --bg-color: #0b1120;
+            --card-bg: #111827;
+            --card-soft: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px 28px 60px;
+            line-height: 1.55;
+        }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700;
+            border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main);
+            text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+        }
+        .btn:hover { border-color: var(--primary); }
+        .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .pill-info {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+            background: rgba(37, 99, 235, 0.12); color: #2563eb; border: 1px solid rgba(37, 99, 235, 0.35);
+        }
+        html[data-theme="dark"] .pill-info { color: #60a5fa; }
+
+        .hero {
+            background: var(--card-bg); border: 1px solid var(--border-color); border-left: 4px solid var(--primary);
+            border-radius: 14px; padding: 20px 22px; margin-bottom: 20px;
+            display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+        }
+        .hero h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+        .hero p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+        .score-box {
+            text-align: center; min-width: 155px; padding: 12px 16px;
+            border-radius: 12px; background: var(--card-soft); border: 1px solid var(--border-color);
+        }
+        .score-val { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--primary); }
+        .score-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 4px; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .kpi-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; }
+        .kpi-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; line-height: 1.15; }
+        .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 20px 22px; margin-bottom: 20px; }
+        .section-title { font-size: 16px; font-weight: 800; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+        .flow-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; margin-top: 10px; }
+        .flow-step { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 15px; }
+        .flow-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 7px; font-size: 12px; font-weight: 800;
+            background: rgba(37, 99, 235, 0.14); color: var(--primary); margin-bottom: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .flow-step h4 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; }
+        .flow-step p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+        .doc-block { background: var(--card-soft); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px 17px; }
+        .doc-block h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 800; }
+        .doc-block p, .doc-block li { font-size: 13px; color: var(--text-muted); margin: 0 0 6px; }
+        .doc-block ul, .doc-block ol { margin: 6px 0 0; padding-left: 18px; }
+
+        .cols-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color); }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .tag-ok { background: rgba(16,185,129,0.14); color: #059669; }
+        .tag-warn { background: rgba(245,158,11,0.14); color: #b45309; }
+        .tag-info { background: rgba(59,130,246,0.14); color: #2563eb; }
+        html[data-theme="dark"] .tag-ok { color: #34d399; }
+        html[data-theme="dark"] .tag-warn { color: #fbbf24; }
+        html[data-theme="dark"] .tag-info { color: #60a5fa; }
+
+        @media (max-width: 720px) {
+            body { padding: 16px 14px 40px; }
+            .hero { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div class="topbar-left">
+            <a href="/" class="btn">← На дашборд</a>
+            <h1>Обновить Директ и CRM — Документация функции</h1>
+            <span class="pill-info">Маршрут: <b class="mono">GET /sync_direct</b></span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="toggleTheme()">🌓 Тема</button>
+            <a href="/docs/events" class="btn">📊 События CRM</a>
+            <a href="/docs/system-health" class="btn">🩺 Система активна</a>
+            {% if user_role != 'viewer' %}
+            <a href="/sync_direct?days=30" class="btn btn-primary" onclick="return confirm('Запустить синхронизацию Яндекс.Директа, Битрикс24 и Mango за последние 30 дней?')">🔄 Синхр. (30 дн)</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="hero">
+        <div>
+            <h2>Что делает кнопка «Обновить Директ и CRM»?</h2>
+            <p>
+                Это единая принудительная синхронизация всех ключевых источников аналитики: <b>Яндекс.Директ</b> (кампании и дневные расходы),
+                <b>Сайт WordPress</b> (клики/формы <span class="mono">SiteTouch</span>), <b>Битрикс24 CRM</b> (лиды, сделки с суммой &gt; 0, авто-привязка сделок к лидам и восстановление целей Метрики),
+                <b>Mango VPBX</b> (звонки за 14 дней) и финальная <b>самопроверка системы</b>. Доступна только пользователям с правами Администратора.
+            </p>
+            <div style="margin-top:8px; font-size:12px; color:var(--text-muted);">
+                Срез БД на: <b class="mono">{{ stats.generated_at }}</b> · Период статистики Директа в базе: <b class="mono">{{ stats.direct_min_date or '—' }}</b> — <b class="mono">{{ stats.direct_max_date or '—' }}</b>
+            </div>
+        </div>
+        <div class="score-box">
+            <div class="score-val">6 контуров</div>
+            <div class="score-lbl">За 1 нажатие</div>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-lbl">Кампании Директа</div>
+            <div class="kpi-val">{{ stats.direct_campaigns }}</div>
+            <div class="kpi-sub">Активных (ON): <b class="mono">{{ stats.direct_active }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Дневная статистика</div>
+            <div class="kpi-val">{{ stats.direct_stat_rows }}</div>
+            <div class="kpi-sub">Строк <span class="mono">DirectStat</span> в БД</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Записи CRM (Event)</div>
+            <div class="kpi-val">{{ stats.total_events }}</div>
+            <div class="kpi-sub">Лидов: <b class="mono">{{ stats.lead_events }}</b> · Сделок: <b class="mono">{{ stats.deal_events }}</b></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Касания сайта (WP)</div>
+            <div class="kpi-val">{{ stats.site_touches }}</div>
+            <div class="kpi-sub">Клики/формы <span class="mono">SiteTouch</span></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-lbl">Звонки Mango VPBX</div>
+            <div class="kpi-val">{{ stats.mango_calls }}</div>
+            <div class="kpi-sub">В таблице <span class="mono">MangoCall</span></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Пошаговый алгоритм работы кнопки «Обновить Директ и CRM»</span>
+            <span style="font-size:12px; font-weight:600; color:var(--text-muted);">Выполняется последовательно на сервере → редирект обратно на дашборд</span>
+        </div>
+        <div class="flow-steps">
+            <div class="flow-step">
+                <div class="flow-num">1</div>
+                <h4>Яндекс.Директ: Кампании и Расходы</h4>
+                <p>Функция <span class="mono">run_direct_sync_sync(days)</span> обновляет справочник <span class="mono">DirectCampaign</span> (название, бюджет, статус, дата старта) и подтягивает ежедневные показы, клики, расход ₽, конверсии и % отказов в <span class="mono">DirectStat</span>.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">2</div>
+                <h4>Касания сайта (WordPress)</h4>
+                <p>Перед разбором CRM вызывается <span class="mono">pull_wp_site_touches_sync</span>: забирает свежие события копирования почты, кликов по телефону и отправок форм с сайта в таблицу <span class="mono">SiteTouch</span>.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">3</div>
+                <h4>Импорт Лидов Битрикс24</h4>
+                <p>Загружаются лиды из <span class="mono">crm.lead.list</span> (за период по <span class="mono">DATE_MODIFY</span>). Пропускает «ТЕСТ». Достаёт UTM даже из текста комментариев. Для свежих <span class="mono">EMAIL/CALL/WEB</span> лидов до 48 ч привязывает <span class="mono">SiteTouch</span> и дописывает UTM/ClientID обратно в Битрикс24.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">4</div>
+                <h4>Импорт Сделок и Склейка с Лидами</h4>
+                <p>Загружает сделки с суммой <span class="mono">OPPORTUNITY &gt; 0</span>. Ищет родительский лид по <span class="mono">LEAD_ID</span>, контакту, компании, телефону или e-mail; при <span class="mono">days=all</span> авто-лечит потерянные связи прямо в Б24 и удаляет из БД удалённые в CRM карточки.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">5</div>
+                <h4>Уровни, Метрика и Самопроверка</h4>
+                <p><span class="mono">recover_missing_lead_tiers_sync</span> восстанавливает пропущенные 1-й/2-й уровни лидов и доотправляет потерянные цели в Метрику (за 20 дн). Затем обновляется кэш воронок/менеджеров Б24 и запускается <span class="mono">run_system_self_check</span>.</p>
+            </div>
+            <div class="flow-step">
+                <div class="flow-num">6</div>
+                <h4>Звонки Mango Office (14 дней)</h4>
+                <p>Вызывается <span class="mono">sync_mango_vpbx_calls(days=14)</span>: синхронизирует звонки в <span class="mono">MangoCall</span> (длительность, пропущенные, целевые разговоры и привязку к <span class="mono">ClientID / YCLID</span>), после чего возвращает пользователя на текущий период дашборда.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="cols-2">
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Как выбранный период влияет на синхронизацию</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Режим кнопки (<span class="mono">days</span>)</th>
+                        <th>Что грузит из Директа</th>
+                        <th>Что грузит из Битрикс24</th>
+                        <th>Особенности</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="tag tag-info">7 / 30 / 90 / 365 дн</span></td>
+                        <td>Статистика за последние N дней</td>
+                        <td>Лиды и сделки с <span class="mono">DATE_MODIFY</span> за N дней</td>
+                        <td>Быстрая дозагрузка без удаления старых записей из <span class="mono">Event</span>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tag tag-warn">Всё время (all)</span></td>
+                        <td>С самой ранней <span class="mono">start_date</span> кампаний (или с 2025-01-01)</td>
+                        <td>Полная выгрузка всех лидов и сделок из Б24</td>
+                        <td>Авто-лечит связи Сделка → Лид в Б24 и <b>очищает из БД записи, удалённые в Битрикс24</b>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tag tag-ok">Свой диапазон дат</span></td>
+                        <td>По умолчанию переключается в <span class="mono">all</span></td>
+                        <td>Полная синхронизация <span class="mono">all</span></td>
+                        <td>Гарантирует актуальность данных на любую выбранную глубину календаря.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div class="section-title">
+                <span>Последние зафиксированные операции синхронизации</span>
+                <span style="font-size:12px; color:var(--text-muted);">Журнал AiOpsBus</span>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Время</th>
+                        <th>Действие</th>
+                        <th>Результат</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if stats.recent_sync_ops %}
+                        {% for op in stats.recent_sync_ops %}
+                        <tr>
+                            <td class="mono" style="white-space:nowrap;">{{ op.time }}</td>
+                            <td><span class="tag {{ 'tag-ok' if op.status == 'ok' else 'tag-warn' }}">{{ op.action }}</span></td>
+                            <td>{{ op.summary }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="3" style="color:var(--text-muted);">Журнал операций <span class="mono">sync_direct / sync_bitrix</span> пока пуст — появится после первого нажатия кнопки.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="section-title">
+            <span>Подробные правила, защита данных и отличия от других кнопок</span>
+        </div>
+        <div class="doc-grid">
+            <div class="doc-block">
+                <h3>1. Зачем нажимать кнопку, если вебхуки работают автоматически?</h3>
+                <ul>
+                    <li>Чтобы мгновенно загрузить свежую дневную статистику расходов и кликов из <b>Яндекс.Директа</b> (она не приходит по вебхуку Б24).</li>
+                    <li>Чтобы подтянуть изменения, сделанные в Битрикс24 массово или до настройки вебхуков, и сверить удалённые карточки (в режиме «Всё время»).</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>2. Безопасна ли повторная синхронизация? Не создаст ли дубли?</h3>
+                <p>Да, полностью безопасна (идемпотентна):</p>
+                <ul>
+                    <li>В <span class="mono">DirectStat</span> строки обновляются по ключу <span class="mono">(date, campaign_id)</span>.</li>
+                    <li>В <span class="mono">Event</span> проверяется пара <span class="mono">(entity_type, entity_id, status)</span> — существующие записи только обновляются.</li>
+                    <li>Уже отправленные в Яндекс.Метрику конверсии не затираются и повторно не отправляются.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>3. Что она сама дописывает обратно в Битрикс24?</h3>
+                <ul>
+                    <li>Для свежих лидов (моложе 48 ч) без меток подставляет найденные <span class="mono">UTM</span>, <span class="mono">ClientID</span> и <span class="mono">YCLID</span> из кликов по сайту.</li>
+                    <li>В режиме <span class="mono">all</span> восстанавливает потерянную связь Сделка → Лид и заполняет пустые UTM/ClientID на сделке из исходного лида.</li>
+                </ul>
+            </div>
+            <div class="doc-block">
+                <h3>4. Чем отличается от кнопки «Обновить запросы» и AI-мозга?</h3>
+                <ul>
+                    <li><b>«Обновить Директ и CRM»</b> — загружает кампании, расходы, лиды, сделки, звонки Mango и сверяет цели Метрики.</li>
+                    <li><b>«Обновить запросы»</b> (<span class="mono">/update_queries</span>) — отдельно дотягивает поисковые запросы из Метрики для событий, где <span class="mono">utm_term</span> пустой или «autotargeting».</li>
+                    <li><b>AI-мозг</b> (<span class="mono">/docs/system-health</span>) — дообогащает тексты писем, запускает Whisper-расшифровку звонков, пересчитывает скоринг <span class="mono">UF_CRM_MA_*</span> и переобучает ML.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
